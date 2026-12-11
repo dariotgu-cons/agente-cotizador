@@ -9,7 +9,7 @@ Demo de una agente de voz (Paula) que cotiza materiales de construcción para la
 - Cita reglas por ID (RN-02.5, CA-04.1) en commits y PRs.
 
 ## Stack (DEC-03, no cambiar)
-TypeScript · Node 24 LTS · pnpm workspaces · Fastify + @fastify/websocket · Vite sin framework · Supabase Postgres + Storage · Drizzle ORM · Zod · Vitest · @google/genai (Gemini Live para voz, Gemini Flash solo para `pnpm chat`) · Railway.
+TypeScript · Node 26 LTS · pnpm workspaces · Fastify + @fastify/websocket · Vite sin framework · Supabase Postgres + Storage · Drizzle ORM · Zod · Vitest · @google/genai (Gemini Live para voz, Gemini Flash solo para `pnpm chat`) · Railway.
 
 ## Estructura
 - `apps/server` — API, WebSocket `/ws`, panel API `/api/admin/*`, página `/c/:token`, PDF
