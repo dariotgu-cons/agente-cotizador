@@ -1,0 +1,35 @@
+# Log de decisiones
+
+| ID | Fecha | Decisión | Motivo |
+| --- | --- | --- | --- |
+| DEC-01 | 2026-12-10 | Sin video ni cámara en la demo | Enfocar la demo en voz |
+| DEC-02 | 2026-12-10 | Solo interfaz web por voz; WhatsApp fuera de alcance | Simplificar la primera demo |
+| DEC-03 | 2026-12-10 | Stack: TypeScript, monorepo pnpm, Fastify, Vite sin framework, Supabase + Drizzle, Gemini Live, Railway | Plan de desarrollo aprobado |
+| DEC-04 | 2026-12-10 | El modelo nunca calcula precios; lo hace el servidor con tools | Evitar cotizaciones con montos inventados |
+| DEC-05 | 2026-12-10 | Este proyecto define specs; la construcción se hace con Claude Code | Separar definición y desarrollo |
+| DEC-06 | 2026-12-10 | Inventario y panel de administración propio entran a la demo (F-06, F-07) | Mostrar que el dueño actualiza existencias, precios y productos |
+| DEC-07 | 2026-12-10 | La agente se llama Paula (femenino) | Identidad del producto |
+| DEC-08 | 2026-12-10 | SPEC-01 Catálogo aprobada; edición del catálogo pasa del Table Editor al panel (SPEC-07) | Consecuencia de DEC-06 |
+| DEC-09 | 2026-12-10 | Rubro del catálogo: materiales de construcción | Unidades variadas y descuentos por volumen fáciles de mostrar |
+| DEC-10 | 2026-12-10 | Demo genérica con marca ficticia "Materiales Horizonte" (configurable) | Mostrarla a cualquier prospecto |
+| DEC-11 | 2026-12-10 | Datos del cliente: nombre del contacto (obligatorio), empresa y correo (opcionales) | Menos fricción en la llamada |
+| DEC-12 | 2026-12-10 | Panel con una sola contraseña de operador, sin usuarios ni roles | Suficiente para la demo |
+| DEC-13 | 2026-12-10 | No existen cotizaciones sin líneas: el borrador nace con el primer producto (RN-02.10) | Evitar cotizaciones vacías |
+| DEC-14 | 2026-12-10 | Sin descuento global por monto; el único descuento es por volumen | Simplificar reglas de precio |
+| DEC-15 | 2026-12-10 | SPEC-02 Precios aprobada | Revisión de Dario |
+| DEC-16 | 2026-12-10 | Se puede cotizar más de la existencia, marcado "sujeto a disponibilidad" | El vendedor confirma la cantidad final al facturar |
+| DEC-17 | 2026-12-10 | Paula nunca revela existencias exactas; solo confirma si alcanza. Puede usar "quedan pocas unidades" ante consultas de solo precio cuando el estado real es bajo | Estrategia de escasez para impulsar la cotización |
+| DEC-18 | 2026-12-10 | SPEC-06 Inventario aprobada | Revisión de Dario |
+| DEC-19 | 2026-12-10 | SPEC-07 incluye el contrato de endpoints del panel | Claude Code implementa sin inventar rutas |
+| DEC-20 | 2026-12-10 | Integración con inventario de bodega o tienda: futuro, no en la demo; los movimientos guardan `origen` para permitirla | Evitar ajustes manuales más adelante |
+| DEC-21 | 2026-12-10 | Imágenes de producto dentro del alcance (una por producto, Supabase Storage) | Paula muestra lo que el cliente cotiza |
+| DEC-22 | 2026-12-10 | Diseño mobile-first para la página de Paula y la cotización; panel responsivo | La demo se usará sobre todo desde celular |
+| DEC-23 | 2026-12-10 | SPEC-07 Panel de administración aprobada | Revisión de Dario |
+| DEC-24 | 2026-12-10 | Paula tutea, siempre profesional y respetuosa; nunca usa "vos" | Tono definido por Dario |
+| DEC-25 | 2026-12-10 | El correo se escribe en un campo en pantalla, no se dicta | Dictar correos por voz es propenso a errores |
+| DEC-26 | 2026-12-10 | SPEC-03 Conversación por voz aprobada | Revisión de Dario |
+| DEC-27 | 2026-12-11 | Paula define el producto exacto antes de preguntar la cantidad; ante peticiones genéricas ofrece hasta 3 opciones | Evitar cotizar el producto equivocado |
+| DEC-28 | 2026-12-11 | El panel en vivo de la cotización es de solo lectura; los cambios se hacen por voz | Centrar la demo en la voz |
+| DEC-29 | 2026-12-11 | SPEC-04 Armado de la cotización aprobada | Revisión de Dario |
+| DEC-30 | 2026-12-11 | Datos de contacto ficticios; todos los correos de ejemplo y de prueba usan @yopmail.com. Envío de correos queda para una segunda fase | Revisar bandejas de prueba sin cuentas reales |
+| DEC-31 | 2026-12-11 | Orden de fases: 0 base, 1 Paula por texto, 2 voz web, 3 panel admin, 4 página de cotización y publicación | Validar primero la lógica y luego el mayor riesgo (voz); el panel y la publicación después |

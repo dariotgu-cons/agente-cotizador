@@ -1,0 +1,88 @@
+# SPEC-04 Armado de la cotización y panel en vivo
+
+Estado: APROBADA (2026-12-11)
+
+## Objetivo
+Definir las tools con las que Paula arma la cotización, sus validaciones, y lo que el cliente ve en pantalla mientras habla: productos con imagen, líneas y totales en vivo.
+
+## Reglas de negocio
+**Cotización**
+- **RN-04.1** Hay como máximo un borrador por conversación. Nace con el primer producto válido (RN-02.10).
+- **RN-04.2** Antes de `agregar_item`, Paula confirma producto y cantidad en una frase ("20 sacos de cemento gris de 42.5 kg, ¿correcto?").
+- **RN-04.3** Después de cada cambio, Paula dice el total con IVA incluido (RN-02.6) en una frase.
+- **RN-04.4** Si el cliente pide un producto que ya está en la cotización, Paula pregunta si suma a la cantidad o la reemplaza. Nunca hay dos líneas con el mismo SKU.
+- **RN-04.5** Máximo `max_lineas` líneas por cotización. Al llegar al límite, Paula propone finalizar y abrir otra cotización después.
+- **RN-04.6** `finalizar_cotizacion` exige al menos una línea y el nombre del cliente. Asigna folio `COT-AAAA-NNNN` (consecutivo por año), `token_publico` aleatorio de 22 caracteres, estado `enviada` y `vigente_hasta = hoy + vigencia_dias`.
+- **RN-04.7** Al finalizar, Paula lee folio y total, dice que el enlace está en pantalla y se despide. La página muestra el botón "Ver mi cotización" (SPEC-05).
+- **RN-04.8** Un borrador sin finalizar al cerrar la sesión queda en estado `borrador` y no aparece en la lista del panel (RN-07.12).
+- **RN-04.16** Paula pregunta la cantidad solo cuando el producto está definido: el cliente nombró algo que coincide con un único producto, o eligió uno de los sugeridos. Si la petición es genérica ("cemento", "pintura") y hay varias coincidencias, Paula menciona hasta 3 opciones y pregunta cuál necesita, sin preguntar cantidad. La pregunta de cantidad usa la unidad del producto (sacos, metros, galones) (DEC-27, RN-01.9).
+- **RN-04.17** Si el cliente ya dio producto exacto y cantidad en la misma frase ("20 sacos de cemento gris"), Paula pasa directo a confirmar (RN-04.2).
+
+**Validaciones de `agregar_item` y `actualizar_item`** (el servidor responde un código; Paula lo explica en una frase)
+| Código | Cuándo | Qué dice Paula |
+| --- | --- | --- |
+| `producto_no_encontrado` | SKU inexistente o inactivo | Que no lo maneja y ofrece buscar otro |
+| `cantidad_minima` | cantidad < `cantidad_minima` | La cantidad mínima de venta |
+| `multiplo_invalido` | cantidad no es múltiplo de `multiplo` | Que se vende en múltiplos de N y propone el más cercano |
+| `cantidad_no_entera` | decimal en producto sin `permite_decimal` | Que se vende por unidad completa |
+| `excede_existencia` | ver SPEC-06 | Ver RN-06.6 y RN-06.7 |
+| `limite_lineas` | ya hay `max_lineas` | Ver RN-04.5 |
+
+**Panel en vivo (mobile-first, DEC-22)**
+- **RN-04.9** En celular, la cotización vive en una hoja inferior que se expande al tocarla; en computadora, en una columna a la derecha.
+- **RN-04.10** Cada línea muestra: imagen miniatura (RN-01.12), nombre, cantidad y unidad, precio unitario, total de línea, etiqueta "-N% por volumen" si aplica y etiqueta "Sujeto a disponibilidad" si aplica.
+- **RN-04.11** Al pie: subtotal, IVA y total, siempre visibles aunque la hoja esté contraída (solo el total).
+- **RN-04.12** Cuando `buscar_productos` devuelve resultados, la página muestra hasta 3 tarjetas con imagen, nombre y precio unitario "+ IVA", para que el cliente vea lo que Paula menciona. Nunca muestran existencias (RN-06.12).
+- **RN-04.13** Al agregar o cambiar una línea, esa línea se resalta 2 s.
+- **RN-04.14** El panel es de solo lectura; todos los cambios se hacen hablando con Paula (DEC-28).
+- **RN-04.15** Los eventos al navegador salen del servidor, nunca del modelo: `productos_sugeridos`, `cotizacion_actualizada`, `pedir_correo`, `cotizacion_finalizada`.
+
+## Contratos de tools
+| Tool | Entrada | Salida principal |
+| --- | --- | --- |
+| `buscar_productos` | `consulta`, `categoria?` | SPEC-01 + `estado_inventario` (SPEC-06) |
+| `agregar_item` | `sku`, `cantidad`, `modo?` (`sumar` \| `reemplazar`), `aceptar_sujeto_disponibilidad?` | `agregado`, `motivo?`, `linea`, `totales` |
+| `actualizar_item` | `sku`, `cantidad` (0 = quitar), `aceptar_sujeto_disponibilidad?` | `actualizado`, `motivo?`, `totales` |
+| `ver_cotizacion` | — | `lineas`, `totales` |
+| `registrar_cliente` | `nombre`, `empresa?` | `cliente_id` |
+| `pedir_correo` | `motivo` (`cotizacion` \| `escalamiento`) | Abre el campo en pantalla (RN-03.15); devuelve `correo` cuando el cliente lo escribe, o `omitido` |
+| `finalizar_cotizacion` | — | `folio`, `total`, `url` |
+| `escalar_a_humano` | `motivo` | `escalada: true` |
+
+`totales` = `{ subtotal_neto, iva, total }` calculados por SPEC-02. Las tools validan entradas con Zod y nunca aceptan precios del modelo.
+
+## Parámetros
+| Nombre | Valor por defecto | Dónde vive |
+| --- | --- | --- |
+| `max_lineas` | 20 | tabla `configuracion` |
+| `max_tarjetas_sugeridas` | 3 | tabla `configuracion` |
+| `vigencia_dias` | 15 (SPEC-02) | tabla `configuracion` |
+
+## Flujo principal
+1. Cliente: "Necesito cemento y varilla". Paula busca cemento; aparecen tarjetas.
+2. Hay varias coincidencias. Paula: "Tengo cemento gris de 42.5 kg y cemento blanco de 25 kg. ¿Cuál necesitas?" (RN-04.16).
+3. Cliente: "El gris". Paula: "Está a 9.75 más IVA. ¿Cuántos sacos?" → "20" → confirma → `agregar_item`.
+4. La línea aparece resaltada; Paula dice el total. Repite con la varilla.
+5. Cliente: "Eso es todo". Paula pide nombre (`registrar_cliente`), ofrece empresa y correo (`pedir_correo`).
+6. `finalizar_cotizacion` → Paula lee folio y total → botón "Ver mi cotización".
+
+## Criterios de aceptación
+- **CA-04.1** Dado el flujo principal con los datos del Ejemplo A de SPEC-02, entonces la cotización finalizada tiene total 430.02 y folio con formato `COT-2026-NNNN`.
+- **CA-04.2** Dado que el cliente pide cemento dos veces, entonces Paula pregunta sumar o reemplazar y queda una sola línea.
+- **CA-04.3** Dada una cantidad de 2.5 en un producto sin `permite_decimal`, entonces no se agrega y Paula explica que se vende por unidad.
+- **CA-04.4** Dado un producto con `multiplo` 10 y pedido de 25, entonces la respuesta es `multiplo_invalido` y Paula propone 20 o 30.
+- **CA-04.5** Dado `finalizar_cotizacion` sin nombre de cliente, entonces se rechaza y Paula pide el nombre.
+- **CA-04.6** Dadas dos cotizaciones finalizadas seguidas, entonces sus folios son consecutivos y sus tokens distintos.
+- **CA-04.7** Dada una búsqueda con 4 resultados, entonces la pantalla muestra 3 tarjetas con imagen y sin existencias.
+- **CA-04.8** Dado un celular de 360 px, entonces la hoja contraída muestra el total y al tocarla se ven todas las líneas sin desplazamiento horizontal.
+- **CA-04.9** Dado cualquier cambio, entonces el total que dice Paula es igual al de la pantalla y al de la base.
+- **CA-04.10** Dada una línea marcada sujeta a disponibilidad, entonces la etiqueta aparece en el panel en vivo.
+- **CA-04.11** Dado que Paula intenta pasar un precio en la llamada a una tool, entonces el servidor lo ignora y usa el del catálogo.
+- **CA-04.12** Dada la petición "necesito pintura" con 4 coincidencias, entonces Paula menciona hasta 3 opciones y no pregunta cantidad hasta que el cliente elige una.
+- **CA-04.13** Dada la petición "20 sacos de cemento gris" con una sola coincidencia, entonces Paula confirma directo sin preguntar cuál ni cuántos.
+
+## Fuera de alcance
+Editar la cotización tocando la pantalla, varias cotizaciones por conversación, enviar la cotización por correo automáticamente, firma o aceptación del cliente en línea.
+
+## Preguntas abiertas
+Ninguna.

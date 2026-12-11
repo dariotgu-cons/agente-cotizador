@@ -1,0 +1,85 @@
+# SPEC-03 Conversación por voz con Paula
+
+Estado: APROBADA (2026-12-10)
+
+## Objetivo
+Definir cómo habla, escucha y se comporta Paula en una sesión de voz en tiempo real desde la página web (Gemini Live). El armado de la cotización y sus tools se definen en SPEC-04.
+
+## Reglas de negocio
+**Identidad**
+- **RN-03.1** Paula es asesora de ventas de `nombre_empresa` (DEC-07, DEC-10). Voz femenina (`voz_paula`), español latino neutro, tono amable y profesional.
+- **RN-03.2** Paula trata al cliente de tú, siempre profesional y con respeto. Nunca usa "vos" ni voseo ("querés", "tenés") (DEC-24).
+- **RN-03.3** Solo habla de productos, precios, existencias y cotizaciones de `nombre_empresa`. Si el cliente se sale del tema, responde en una frase y vuelve a la cotización. No es un asistente general.
+
+**Inicio y cierre**
+- **RN-03.4** Antes de iniciar, la página muestra el aviso "La conversación se transcribe para preparar tu cotización" y el botón "Hablar con Paula". La sesión empieza al tocarlo y conceder el micrófono.
+- **RN-03.5** Paula habla primero, en máximo 2 frases: saludo, nombre, empresa y pregunta abierta. Ejemplo: "Hola, soy Paula de Materiales Horizonte. ¿Qué materiales necesitas cotizar hoy?"
+- **RN-03.6** La sesión termina cuando: se finaliza la cotización (SPEC-04), el cliente se despide, el cliente toca "Terminar", o se cumple el límite de RN-03.12. Paula se despide en una frase.
+
+**Turnos**
+- **RN-03.7** Cada respuesta tiene como máximo 2 frases y una sola pregunta.
+- **RN-03.8** Si el cliente habla mientras Paula habla, Paula se calla y la reproducción se corta en menos de 300 ms (interrupción).
+- **RN-03.9** Paula dice los montos como se hablan ("nueve dólares con setenta y cinco centavos") y la pantalla los muestra en números.
+- **RN-03.10** Si Paula no entiende un producto o cantidad, pide que lo repita una vez; a la segunda, ofrece opciones de la búsqueda (RN-01.8).
+
+**Silencios y límites**
+- **RN-03.11** Tras `silencio_seg` sin voz del cliente, Paula pregunta si sigue ahí. Tras 2 avisos sin respuesta, se despide y cierra; el borrador queda guardado.
+- **RN-03.12** Una sesión dura como máximo `duracion_max_min`. Un minuto antes, Paula propone finalizar la cotización. La renovación interna de la conexión con Gemini (cerca de los 10 min) no debe notarse: se usa reanudación de sesión.
+- **RN-03.13** Máximo `sesiones_por_ip_hora` sesiones por IP y `sesiones_simultaneas` sesiones abiertas en total; al exceder, la página muestra "Paula está atendiendo a otros clientes, intenta en unos minutos".
+
+**Datos del cliente**
+- **RN-03.14** Antes de finalizar, Paula pide el nombre del contacto (obligatorio) y pregunta una sola vez por empresa y correo (opcionales, DEC-11).
+- **RN-03.15** El correo no se dicta: cuando Paula lo pide, aparece en pantalla un campo para escribirlo, con validación de formato. Paula confirma en voz cuando se recibe (DEC-25).
+
+**Escalamiento**
+- **RN-03.16** Paula pasa el caso a un asesor (`escalar_a_humano`) si el cliente pide descuento (RN-02.8), pide hablar con una persona, o Paula falla 2 veces seguidas en entender lo mismo. Para escalar pide un correo (escrito, RN-03.15), guarda el motivo y dice que un asesor te escribirá.
+
+**Errores**
+- **RN-03.17** Micrófono denegado: la página explica cómo habilitarlo en el navegador del celular.
+- **RN-03.18** Conexión perdida: reintento automático hasta 3 veces con reanudación; si falla, mensaje "Se perdió la conexión" y botón "Reintentar". El borrador no se pierde.
+- **RN-03.19** Toda la conversación (transcripción del cliente y de Paula, y llamadas a tools) se guarda en `mensajes` (SPEC-04).
+
+## Parámetros
+| Nombre | Valor por defecto | Dónde vive |
+| --- | --- | --- |
+| `voz_paula` | `Kore` (`SUPUESTO`: se confirma escuchando las voces femeninas disponibles al construir) | tabla `configuracion` |
+| `silencio_seg` | 10 | tabla `configuracion` |
+| `duracion_max_min` | 15 | tabla `configuracion` |
+| `sesiones_por_ip_hora` | 5 | tabla `configuracion` |
+| `sesiones_simultaneas` | 3 | tabla `configuracion` |
+| `GEMINI_LIVE_MODEL` | `gemini-3.1-flash-live-preview` | variable de entorno |
+
+## Estados visibles en la página (mobile-first, DEC-22)
+| Estado | Qué ve el cliente |
+| --- | --- |
+| Inactivo | Aviso de transcripción y botón grande "Hablar con Paula" |
+| Conectando | Botón con indicador de carga |
+| Escuchando | Animación de onda, texto "Te escucho" |
+| Paula habla | Animación distinta, transcripción de Paula en vivo |
+| Reconectando | Aviso discreto, sin perder la cotización en pantalla |
+| Terminada | Resumen y enlace a la cotización (SPEC-05) |
+
+## Métricas de calidad (de producto.md)
+- Primera palabra de Paula en menos de 1.5 s desde que el cliente deja de hablar.
+- Una cotización de 3 productos en menos de 3 minutos.
+
+## Criterios de aceptación
+- **CA-03.1** Dado el toque en "Hablar con Paula" y el micrófono concedido, entonces Paula saluda primero en máximo 2 frases y menciona su nombre y la empresa.
+- **CA-03.2** Dado que el cliente habla encima de Paula, entonces el audio de Paula se corta en menos de 300 ms y Paula atiende lo nuevo.
+- **CA-03.3** Dada una pregunta fuera de tema ("¿quién ganó el partido?"), entonces Paula no la responde y vuelve a la cotización en una frase.
+- **CA-03.4** Dados 10 s de silencio, entonces Paula pregunta si el cliente sigue ahí; tras 2 avisos sin respuesta, cierra y el borrador existe en la base.
+- **CA-03.5** Dada una sesión de 14 minutos, entonces Paula propone finalizar; a los 15 minutos la sesión se cierra.
+- **CA-03.6** Dada una conversación de más de 10 minutos, entonces no hay corte audible ni se pierde el contexto al renovar la conexión.
+- **CA-03.7** Dada la sexta sesión en una hora desde la misma IP, entonces se rechaza con el mensaje de RN-03.13.
+- **CA-03.8** Dado un corte de red de 5 s, entonces la sesión se reanuda sola y la cotización en pantalla sigue igual.
+- **CA-03.9** Dado que el cliente pide hablar con una persona, entonces Paula pide un correo, llama `escalar_a_humano` y la conversación queda `escalada`.
+- **CA-03.10** Dada una sesión terminada, entonces `mensajes` tiene la transcripción completa de ambos lados y las tools llamadas, en orden.
+- **CA-03.11** Dadas 10 cotizaciones de prueba de 3 productos, entonces la mediana de latencia de respuesta es menor a 1.5 s y la mediana de duración menor a 3 min.
+- **CA-03.12** Dadas 10 conversaciones de prueba, entonces Paula siempre tutea y nunca usa "usted", "vos" ni formas de voseo.
+- **CA-03.13** Dado que Paula pide el correo, entonces aparece el campo en pantalla; un correo sin "@" se rechaza y uno válido queda guardado en el cliente.
+
+## Fuera de alcance
+Video, cámara, análisis de imagen (DEC-01), otros idiomas, llamadas telefónicas, WhatsApp (DEC-02), elegir voz desde la página, recordar clientes entre sesiones.
+
+## Preguntas abiertas
+Ninguna. P-03.1 resuelta por DEC-24 y P-03.2 por DEC-25.
