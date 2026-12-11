@@ -7,10 +7,12 @@
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "node --env-file-if-exists=../../.env --import tsx src/migrate.ts"
+    "db:migrate": "node --env-file-if-exists=../../.env --import tsx src/migrate.ts",
+    "db:seed": "node --env-file-if-exists=../../.env --import tsx seed/seed.ts"
   },
   "dependencies": {
     "drizzle-orm": "^0.45.4",
+    "zod": "^4.6.7",
     "postgres": "^4.3.0"
   },
   "devDependencies": {
