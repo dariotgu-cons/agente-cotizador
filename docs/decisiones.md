@@ -33,3 +33,4 @@
 | DEC-29 | 2026-12-11 | SPEC-04 Armado de la cotización aprobada | Revisión de Dario |
 | DEC-30 | 2026-12-11 | Datos de contacto ficticios; todos los correos de ejemplo y de prueba usan @yopmail.com. Envío de correos queda para una segunda fase | Revisar bandejas de prueba sin cuentas reales |
 | DEC-31 | 2026-12-11 | Orden de fases: 0 base, 1 Paula por texto, 2 voz web, 3 panel admin, 4 página de cotización y publicación | Validar primero la lógica y luego el mayor riesgo (voz); el panel y la publicación después |
+| DEC-32 | 2026-12-11 | Node 26 LTS en lugar de 24 (ajusta DEC-03) | LTS vigente en diciembre de 2026; Node 26.15 instalado |
