@@ -1,0 +1,116 @@
+// Modelo de vista puro (sin DOM): estados, eventos del servidor y formato. SPEC-03 RN-03.4/RN-03.15; SPEC-04 RN-04.10 a RN-04.13.
+
+export type UiState = "inicio" | "conectando" | "escuchando" | "hablando" | "error" | "fin";
+
+export interface LineaVista {
+  sku: string;
+  nombre: string;
+  unidad: string;
+  cantidad: number;
+  precio_unitario: string;
+  neto: string;
+  pct_descuento: string;
+  sujeto_disponibilidad: boolean;
+  imagen_url: string | null;
+}
+
+export interface CotizacionVista {
+  lineas: LineaVista[];
+  subtotal_neto: string;
+  iva: string;
+  total: string;
+}
+
+export interface TarjetaVista {
+  sku: string;
+  nombre: string;
+  precio_unitario: string;
+  imagen_url: string | null;
+}
+
+export const MAX_TARJETAS = 3; // RN-04.12
+export const RESALTE_MS = 2000; // RN-04.13
+
+const str = (v: unknown, d = ""): string => (typeof v === "string" ? v : d);
+const rec = (v: unknown): Record<string, unknown> => (v && typeof v === "object" ? (v as Record<string, unknown>) : {});
+
+/** Montos llegan como string decimal del servidor; solo se formatean, nunca se calculan (reglas duras 1 y 2). */
+export function formatMoney(amount: string): string {
+  const m = /^(-?)(\d+)(?:\.(\d+))?$/.exec(amount.trim());
+  if (!m) return amount;
+  const ent = m[2]!.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  const dec = ((m[3] ?? "") + "00").slice(0, 2);
+  return `${m[1]}$${ent}.${dec}`;
+}
+
+export function formatCantidad(n: number): string {
+  return Number.isInteger(n) ? String(n) : String(Number(n.toFixed(3)));
+}
+
+/** Etiqueta "-N% por volumen" (RN-04.10) o null si no hay descuento. */
+export function etiquetaDescuento(pct: string): string | null {
+  const n = Number(pct);
+  if (!Number.isFinite(n) || n <= 0) return null;
+  return `-${Number.isInteger(n) ? n : Number(n.toFixed(2))}% por volumen`;
+}
+
+/** Hasta 3 tarjetas; descarta cualquier campo de existencias (RN-04.12, RN-06.12, CA-04.7). */
+export function parseTarjetas(productos: unknown): TarjetaVista[] {
+  if (!Array.isArray(productos)) return [];
+  return productos.slice(0, MAX_TARJETAS).map((p) => {
+    const r = rec(p);
+    return {
+      sku: str(r.sku),
+      nombre: str(r.nombre),
+      precio_unitario: str(r.precio_unitario),
+      imagen_url: typeof r.imagen_url === "string" ? r.imagen_url : null,
+    };
+  });
+}
+
+export function parseCotizacion(raw: unknown): CotizacionVista {
+  const r = rec(raw);
+  const t = rec(r.totales);
+  const lineas = Array.isArray(r.lineas) ? r.lineas : [];
+  return {
+    lineas: lineas.map((l) => {
+      const x = rec(l);
+      return {
+        sku: str(x.sku),
+        nombre: str(x.nombre),
+        unidad: str(x.unidad),
+        cantidad: typeof x.cantidad === "number" ? x.cantidad : Number(x.cantidad) || 0,
+        precio_unitario: str(x.precio_unitario, "0.00"),
+        neto: str(x.neto, "0.00"),
+        pct_descuento: str(x.pct_descuento, "0"),
+        sujeto_disponibilidad: x.sujeto_disponibilidad === true,
+        imagen_url: typeof x.imagen_url === "string" ? x.imagen_url : null,
+      };
+    }),
+    subtotal_neto: str(t.subtotal_neto ?? r.subtotal_neto, "0.00"),
+    iva: str(t.iva ?? r.iva, "0.00"),
+    total: str(t.total ?? r.total, "0.00"),
+  };
+}
+
+/** SKUs agregados o con cantidad cambiada respecto a la cotización previa (RN-04.13). */
+export function lineasCambiadas(prev: CotizacionVista | null, next: CotizacionVista): string[] {
+  const antes = new Map((prev?.lineas ?? []).map((l) => [l.sku, l.cantidad]));
+  return next.lineas.filter((l) => antes.get(l.sku) !== l.cantidad).map((l) => l.sku);
+}
+
+/** Validación de formato del correo escrito en pantalla (RN-03.15, CA-03.13). */
+export function esCorreoValido(correo: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(correo.trim());
+}
+
+export const ESTADO_TEXTO: Record<UiState, string> = {
+  inicio: "Listo para empezar",
+  conectando: "Conectando con Paula…",
+  escuchando: "Te escucho",
+  hablando: "Paula está hablando",
+  error: "Se perdió la conexión",
+  fin: "Conversación terminada",
+};
+
+export const AVISO_TRANSCRIPCION = "La conversación se transcribe para preparar tu cotización"; // RN-03.4

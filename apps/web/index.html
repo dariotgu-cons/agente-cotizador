@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Paula · Materiales Horizonte</title>
+    <link rel="stylesheet" href="/src/styles.css" />
+  </head>
+  <body>
+    <div class="app">
+      <main class="principal">
+        <header class="cabecera">
+          <h1>Paula</h1>
+          <p class="marca">Materiales Horizonte</p>
+        </header>
+
+        <section class="voz" aria-live="polite">
+          <div id="orbe" class="orbe" data-estado="inicio" aria-hidden="true"></div>
+          <p id="estado" class="estado">Listo para empezar</p>
+          <p id="aviso" class="aviso">La conversación se transcribe para preparar tu cotización</p>
+          <p id="mensaje" class="mensaje" role="alert" hidden></p>
+          <div id="ayuda-mic" class="ayuda" hidden>
+            <p>Paula necesita tu micrófono. Habilítalo en el navegador del celular:</p>
+            <ol>
+              <li>Toca el candado o el icono de ajustes junto a la dirección.</li>
+              <li>Entra a Permisos y permite el Micrófono.</li>
+              <li>Recarga la página y toca de nuevo "Hablar con Paula".</li>
+            </ol>
+          </div>
+          <button id="btn-hablar" class="btn btn--primario" type="button">Hablar con Paula</button>
+          <button id="btn-reintentar" class="btn btn--primario" type="button" hidden>Reintentar</button>
+          <button id="btn-terminar" class="btn btn--secundario" type="button" hidden>Terminar</button>
+          <a id="btn-ver" class="btn btn--primario" href="#" hidden>Ver mi cotización</a>
+        </section>
+
+        <form id="form-correo" class="correo" novalidate hidden>
+          <label for="correo">Escribe tu correo</label>
+          <input id="correo" type="email" inputmode="email" autocomplete="email" placeholder="nombre@dominio.com" />
+          <p id="correo-error" class="correo__error" role="alert" hidden>Revisa el formato del correo (ej. nombre@dominio.com).</p>
+          <button class="btn btn--primario" type="submit">Enviar correo</button>
+        </form>
+
+        <ul id="tarjetas" class="tarjetas" aria-label="Productos sugeridos"></ul>
+      </main>
+
+      <aside id="hoja" class="hoja" aria-label="Tu cotización">
+        <button id="hoja-toggle" class="hoja__cabeza" type="button" aria-expanded="false" aria-controls="hoja-cuerpo">
+          <span class="hoja__asa" aria-hidden="true"></span>
+          <span class="hoja__titulo">Tu cotización</span>
+          <span class="hoja__total"><small>Total</small> <strong id="total">$0.00</strong></span>
+        </button>
+        <div id="hoja-cuerpo" class="hoja__cuerpo">
+          <p id="vacia" class="vacia">Aún no hay productos. Dile a Paula qué necesitas.</p>
+          <ul id="lineas" class="lineas"></ul>
+          <dl id="desglose" class="desglose"></dl>
+        </div>
+      </aside>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
