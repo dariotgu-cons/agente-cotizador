@@ -1,6 +1,6 @@
 # SPEC-04 Armado de la cotización y panel en vivo
 
-Estado: APROBADA (2026-12-11), actualizada 2026-12-12 (DEC-37, DEC-39, DEC-41)
+Estado: APROBADA (2026-12-11), actualizada 2026-12-12 (DEC-37, DEC-39, DEC-41, DEC-42)
 
 ## Objetivo
 Definir las tools con las que Paula arma la cotización, sus validaciones, y lo que el cliente ve en pantalla mientras habla: productos con imagen, líneas y totales en vivo.
@@ -35,10 +35,14 @@ Definir las tools con las que Paula arma la cotización, sus validaciones, y lo 
 - **RN-04.9** La cotización es el contenido principal de la página: una sola columna (centrada en computadora), con las líneas siempre desplegadas. La conversación no se muestra (SPEC-03 RN-03.24, DEC-41).
 - **RN-04.10** Cada línea muestra: imagen miniatura (RN-01.12), nombre, cantidad y unidad, precio unitario, total de línea, etiqueta "-N% por volumen" si aplica y etiqueta "Sujeto a disponibilidad" si aplica.
 - **RN-04.11** Subtotal e IVA van al pie de las líneas. El total está siempre visible en la barra inferior, junto a los botones, aunque se desplacen las líneas.
-- **RN-04.12** Cuando `buscar_productos` devuelve resultados, la página muestra hasta 3 tarjetas con imagen, nombre y precio unitario "+ IVA", para que el cliente vea lo que Paula menciona. Nunca muestran existencias (RN-06.12).
+- **RN-04.12** Cuando `buscar_productos` devuelve resultados, el área de imagen (RN-04.20) muestra hasta 3 tarjetas con imagen, nombre y precio unitario "+ IVA", para que el cliente vea lo que Paula menciona. Nunca muestran existencias (RN-06.12).
 - **RN-04.13** Al agregar o cambiar una línea, esa línea se resalta 2 s.
 - **RN-04.14** El panel es de solo lectura; todos los cambios se hacen hablando con Paula (DEC-28).
 - **RN-04.15** Los eventos al navegador salen del servidor, nunca del modelo: `productos_sugeridos`, `cotizacion_actualizada`, `pedir_correo`, `cotizacion_finalizada`.
+
+**Área de imagen de materiales (DEC-42)**
+- **RN-04.20** La página reserva siempre un área de imagen de materiales, entre la cabecera y la cotización. Está a la vista antes de cotizar, con sugerencias y con líneas; no se desplaza con ellas y su alto depende solo de la pantalla, no del contenido, para que nada salte. Con el teclado abierto se compacta, sin desaparecer.
+- **RN-04.21** El área muestra lo más reciente entre las sugerencias (RN-04.12) y el último material agregado o cambiado (RN-04.13); en reposo, un marcador genérico. Un material sin `imagen_url`, o cuya imagen no carga, se muestra con un marcador "Sin imagen" y su nombre, también en la miniatura de su línea (RN-04.10). Nunca muestra existencias (RN-06.12).
 
 **Accesibilidad en obra (DEC-39)**
 - **RN-04.19** Los botones de acción miden al menos 48 px de alto. Todos los textos y botones tienen contraste mínimo 4.5:1 (WCAG AA), para leer con sol directo en el celular.
@@ -90,6 +94,8 @@ Definir las tools con las que Paula arma la cotización, sus validaciones, y lo 
 
 - **CA-04.14** Dada una cotización de 4 líneas, cuando Paula pregunta por la confirmación, entonces lee 3 líneas y el total; dado "no", entonces `finalizar_cotizacion` no se llama.
 - **CA-04.15** Dado un celular de 360 px, entonces los botones de acción miden al menos 48 px de alto y el contraste de todos los textos es de 4.5:1 o más, verificado con una herramienta automática de contraste.
+- **CA-04.16** Dado un celular de 360×640, entonces el área de imagen está a la vista antes de cotizar, con sugerencias y con líneas, y la cotización no cambia de posición al cambiar su contenido.
+- **CA-04.17** Dado un material agregado, entonces el área muestra su imagen; si no tiene `imagen_url` o la imagen no carga, muestra el marcador con su nombre.
 
 ## Fuera de alcance
 Editar la cotización tocando la pantalla, varias cotizaciones por conversación, enviar la cotización por correo automáticamente, firma o aceptación del cliente en línea.

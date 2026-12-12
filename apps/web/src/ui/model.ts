@@ -101,6 +101,31 @@ export function lineasCambiadas(prev: CotizacionVista | null, next: CotizacionVi
   return next.lineas.filter((l) => antes.get(l.sku) !== l.cantidad).map((l) => l.sku);
 }
 
+/** Lo que muestra el área de imagen de materiales (RN-04.21). */
+export type Visor =
+  | { tipo: "reposo" }
+  | { tipo: "sugerencias"; tarjetas: TarjetaVista[] }
+  | { tipo: "material"; sku: string; nombre: string; imagen_url: string | null };
+
+export const VISOR_REPOSO: Visor = { tipo: "reposo" };
+export const TEXTO_VISOR_REPOSO = "Aquí verás los materiales que pidas";
+
+export function visorTrasSugerencias(actual: Visor, tarjetas: TarjetaVista[]): Visor {
+  return tarjetas.length ? { tipo: "sugerencias", tarjetas } : actual;
+}
+
+const material = ({ sku, nombre, imagen_url }: LineaVista): Visor => ({ tipo: "material", sku, nombre, imagen_url });
+
+/** Último material agregado o cambiado; si el que se veía se quitó, el último que quede. */
+export function visorTrasCotizacion(actual: Visor, prev: CotizacionVista | null, next: CotizacionVista): Visor {
+  const cambiadas = new Set(lineasCambiadas(prev, next));
+  const cambiada = next.lineas.filter((l) => cambiadas.has(l.sku)).at(-1);
+  if (cambiada) return material(cambiada);
+  if (actual.tipo !== "material" || next.lineas.some((l) => l.sku === actual.sku)) return actual;
+  const ultima = next.lineas.at(-1);
+  return ultima ? material(ultima) : VISOR_REPOSO;
+}
+
 /** Validación de formato del correo escrito en pantalla (RN-03.15, CA-03.13). */
 export function esCorreoValido(correo: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(correo.trim());
