@@ -18,19 +18,15 @@ export const clientMessageSchema = z.discriminatedUnion("type", [
     estado: z.string().max(20),
     cortes: z.number().int().nonnegative(),
   }),
-  // "Presionar para hablar": el cliente soltó el botón (RN-03.20).
-  z.object({ type: z.literal("audio_end") }),
+  // El cliente silenció o reactivó su micrófono (RN-03.20, RN-03.11).
+  z.object({ type: z.literal("mic"), activo: z.boolean() }),
   // Mensaje escrito con "Prefiero escribir" (RN-03.24).
   z.object({ type: z.literal("texto"), texto: z.string().trim().min(1).max(2000) }),
 ]);
 export type ClientMessage = z.infer<typeof clientMessageSchema>;
 
-/** `modo_microfono_defecto` de `configuracion` (SPEC-03, DEC-40). */
-export const modoMicrofonoSchema = z.enum(["presionar", "continua"]).catch("continua");
-export type ModoMicrofono = z.infer<typeof modoMicrofonoSchema>;
-
 export type ServerMessage =
-  | { type: "ready"; modo_microfono: ModoMicrofono }
+  | { type: "ready" }
   | { type: "audio"; data: string }
   | { type: "interrupted" }
   | { type: "transcript"; role: "user" | "paula"; text: string }

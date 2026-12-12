@@ -2,24 +2,31 @@
 // DEC-41: interfaz simple. Los materiales son el contenido principal y la conversación no se muestra.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { DEFAULT_MIC_MODE } from "../audio/mic-mode.js";
-import { modoDesdeCasilla } from "./model.js";
 
 const html = readFileSync(new URL("../../index.html", import.meta.url), "utf8");
 const tag = (id: string) => new RegExp(`<[a-z]+\\b[^>]*\\bid="${id}"[^>]*>`).exec(html)?.[0];
 
-describe("CA-03.14 casilla Presionar para hablar (RN-03.20)", () => {
-  it("existe desmarcada y es el único control del modo", () => {
-    expect(tag("chk-presionar")).toContain('type="checkbox"');
-    expect(tag("chk-presionar")).not.toContain("checked");
-    expect(html.match(/type="checkbox"/g)).toHaveLength(1);
-    expect(html).not.toContain("Conversación continua");
+describe("CA-03.14 barra de controles de la conversación (RN-03.20, DEC-43)", () => {
+  const controles = /id="controles"[\s\S]*?<\/div>/.exec(html)![0];
+
+  it("tiene tres botones: micrófono, teclado y asesora, en la barra fija", () => {
+    expect(/<footer[\s\S]*<\/footer>/.exec(html)![0]).toContain('id="controles"');
+    expect([...controles.matchAll(/<button[^>]*\bid="([\w-]+)"/g)].map((m) => m[1])).toEqual([
+      "btn-mic",
+      "btn-escribir",
+      "btn-asesora",
+    ]);
+    expect(controles).toContain("Prefiero escribir");
+    expect(controles).toContain("Hablar con una asesora");
   });
 
-  it("desmarcada es conversación continua (el modo por defecto); marcada, presionar", () => {
-    expect(modoDesdeCasilla(false)).toBe("continua");
-    expect(modoDesdeCasilla(false)).toBe(DEFAULT_MIC_MODE);
-    expect(modoDesdeCasilla(true)).toBe("presionar");
+  it("aparece al iniciar la conversación y el micrófono está activo por defecto", () => {
+    expect(tag("controles")).toContain("hidden");
+    expect(tag("btn-mic")).toContain('data-silenciado="false"');
+  });
+
+  it("no queda rastro de presionar para hablar", () => {
+    expect(html).not.toMatch(/presionar|type="checkbox"|btn-ptt/i);
   });
 });
 

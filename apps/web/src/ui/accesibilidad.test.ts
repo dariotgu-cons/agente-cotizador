@@ -52,8 +52,6 @@ describe("CA-04.15 contraste 4.5:1", () => {
     // texto blanco: solo tiene sentido sobre su propio fondo
     for (const f of fondos) pares.push([r.selector, c, f]);
   }
-  // el botón presionado y el del mensaje propio cambian de fondo heredando el texto
-  pares.push([".ptt[aria-pressed=true]", "var(--brand-ink)", "var(--ok)"]);
   pares.push(["::placeholder", "var(--muted)", "var(--card)"]);
 
   it.each(pares)("%s: %s sobre %s", (_s, texto, fondo) => {
@@ -64,12 +62,12 @@ describe("CA-04.15 contraste 4.5:1", () => {
 describe("CA-04.15 botones de al menos 48 px", () => {
   const alto = (selector: string) => Number.parseInt(reglas.find((r) => r.selector === selector)?.props.get("min-height") ?? "0", 10);
 
-  it.each([".btn", ".ptt", ".modo", ".campo"])("%s", (s) => {
+  it.each([".btn", ".control", ".campo"])("%s", (s) => {
     expect(alto(s)).toBeGreaterThanOrEqual(48);
   });
 
   it("todo botón o campo de la página usa una de esas clases", () => {
-    const controles = [...html.matchAll(/<(button|a|input)\b[^>]*>/g)].map((m) => m[0]).filter((t) => !t.includes('type="checkbox"'));
+    const controles = [...html.matchAll(/<(button|a|input)\b[^>]*>/g)].map((m) => m[0]);
     expect(controles.length).toBeGreaterThan(5);
     for (const t of controles) expect(t).toMatch(/class="[^"]*\b(btn|campo)\b/);
   });

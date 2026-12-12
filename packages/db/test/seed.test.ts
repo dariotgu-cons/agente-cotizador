@@ -41,8 +41,8 @@ describe("seed T-1.2", () => {
     expect(CONFIG.contacto_correo).toMatch(/@yopmail\.com$/);
   });
 
-  it("parámetros nuevos de SPEC-03 (DEC-40, RN-03.21, RN-03.23)", () => {
-    expect(CONFIG.modo_microfono_defecto).toBe("continua");
+  it("parámetros nuevos de SPEC-03 (RN-03.21, RN-03.23, DEC-43)", () => {
+    expect(CONFIG).not.toHaveProperty("modo_microfono_defecto"); // DEC-43
     expect(CONFIG.umbral_voz).toBe("500");
     expect(CONFIG.espera_tool_ms).toBe("1500");
   });

@@ -12,6 +12,8 @@ export class MicDeniedError extends Error {
 
 export interface Capture {
   stop(): void;
+  /** Silencia o reactiva la pista sin soltarla, para no volver a pedir permiso (RN-03.20). */
+  setEnabled(enabled: boolean): void;
   /** Entrega por onChunk lo que aún no se ha enviado; resuelve cuando ya salió. */
   flush(): Promise<void>;
 }
@@ -57,6 +59,9 @@ export async function startCapture(
   source.connect(node);
 
   return {
+    setEnabled(enabled) {
+      stream.getAudioTracks().forEach((t) => (t.enabled = enabled));
+    },
     flush() {
       return new Promise<void>((resolve) => {
         const done = () => {

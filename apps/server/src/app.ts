@@ -3,7 +3,7 @@ import { healthRoutes } from "./routes/health.js";
 import { sessionRoutes } from "./routes/session.js";
 import { wsRoutes } from "./voice/ws-handler.js";
 import { SessionStore, type SessionLimits } from "./voice/sessions.js";
-import type { BridgeFactory, ModoMicrofono } from "./voice/protocol.js";
+import type { BridgeFactory } from "./voice/protocol.js";
 
 export function buildApp(
   opts: {
@@ -11,7 +11,6 @@ export function buildApp(
     sessions?: SessionStore;
     getLimits?: () => SessionLimits | Promise<SessionLimits>;
     createBridge?: BridgeFactory;
-    getModoMicrofono?: () => Promise<ModoMicrofono>;
   } = {},
 ) {
   // Detrás de Railway o del túnel, la IP real del cliente viene en X-Forwarded-For (RN-03.13 cuenta por IP).
@@ -19,7 +18,7 @@ export function buildApp(
   const sessions = opts.sessions ?? new SessionStore(opts.getLimits);
   app.register(healthRoutes);
   app.register(sessionRoutes(sessions));
-  app.register(wsRoutes(sessions, opts.createBridge, opts.getModoMicrofono));
+  app.register(wsRoutes(sessions, opts.createBridge));
   app.get("/", async (_req, reply) => {
     return reply
       .type("text/html; charset=utf-8")

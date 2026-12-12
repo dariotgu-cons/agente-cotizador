@@ -31,7 +31,7 @@ export interface LiveLink {
   sendText(text: string): void;
   /** Texto escrito por el cliente, por el mismo canal en tiempo real que la voz (RN-03.24). */
   sendUserText(text: string): void;
-  /** El micrófono se cerró: Gemini procesa el turno sin esperar más audio (RN-03.20). */
+  /** El cliente silenció el micrófono: Gemini procesa el turno sin esperar más audio (RN-03.20). */
   endAudioStream(): void;
   sendToolResponse(responses: { id?: string; name?: string; response: Record<string, unknown> }[]): void;
   close(): void;
@@ -220,6 +220,7 @@ export function createGeminiLiveBridgeFactory(opts: BridgeOptions): BridgeFactor
     let limits: VoiceLimits = DEFAULT_VOICE_LIMITS;
     let silencioTimer: ReturnType<typeof setTimeout> | null = null;
     let avisos = 0;
+    let micSilenciado = false;
     let despidiendo: string | null = null;
     const timersDuracion: ReturnType<typeof setTimeout>[] = [];
     let graciaTimer: ReturnType<typeof setTimeout> | null = null;
@@ -243,7 +244,8 @@ export function createGeminiLiveBridgeFactory(opts: BridgeOptions): BridgeFactor
     };
     const armarSilencio = () => {
       pararSilencio();
-      if (closed || despidiendo) return;
+      // Silenciado a propósito (p. ej. para escribir): ni aviso ni cierre por silencio (RN-03.11, DEC-43).
+      if (closed || despidiendo || micSilenciado) return;
       silencioTimer = setTimeout(() => {
         silencioTimer = null;
         if (avisos >= MAX_AVISOS) {
@@ -541,9 +543,15 @@ export function createGeminiLiveBridgeFactory(opts: BridgeOptions): BridgeFactor
             }
           }
           link?.sendAudio(data);
-        } else if (msg.type === "audio_end") {
-          colaVozMs = 0;
-          link?.endAudioStream();
+        } else if (msg.type === "mic") {
+          micSilenciado = !msg.activo;
+          avisos = 0;
+          if (msg.activo) armarSilencio();
+          else {
+            pararSilencio();
+            colaVozMs = 0;
+            link?.endAudioStream();
+          }
         } else if (msg.type === "texto") {
           if (despidiendo) return;
           vozCliente();

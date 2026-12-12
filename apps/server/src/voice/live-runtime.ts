@@ -8,7 +8,7 @@ import type { Config } from "../config.js";
 import { createAudioDump } from "./audio-dump.js";
 import { DEFAULT_VOICE_LIMITS, createGeminiConnector, createGeminiLiveBridgeFactory } from "./gemini-live.js";
 import { createFraseEspera } from "./frase-espera.js";
-import { modoMicrofonoSchema, type BridgeFactory, type ModoMicrofono } from "./protocol.js";
+import type { BridgeFactory } from "./protocol.js";
 import { DEFAULT_LIMITS, type SessionLimits } from "./sessions.js";
 
 /** YYYY-MM-DD en America/El_Salvador. */
@@ -31,13 +31,11 @@ const num = (v: string | undefined, d: number) => {
 export function createProductionRuntime(config: Config): {
   createBridge: BridgeFactory;
   getSessionLimits: () => Promise<SessionLimits>;
-  getModoMicrofono: () => Promise<ModoMicrofono>;
 } {
   const { db } = createDb(config.DATABASE_URL);
   const cargarConfigCache = ttlCache(TTL_CONFIG_MS, () => cargarConfig(db));
   return {
     createBridge: buildBridgeFactory(config, db, cargarConfigCache),
-    getModoMicrofono: async () => modoMicrofonoSchema.parse((await cargarConfigCache()).modo_microfono_defecto),
     getSessionLimits: async () => {
       const cfg = await cargarConfigCache();
       return {

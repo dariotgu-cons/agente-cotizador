@@ -212,11 +212,11 @@ const pcm = (amplitud: number, ms = 100) =>
   Buffer.from(new Int16Array(16 * ms).fill(amplitud).buffer).toString("base64");
 
 describe("fin de turno y mensaje escrito (RN-03.20, RN-03.24)", () => {
-  it("RN-03.20: audio_end cierra el flujo de audio para que Paula procese el turno", async () => {
+  it("RN-03.20: silenciar cierra el flujo de audio para que Paula procese el turno", async () => {
     const s = setup();
     await tick();
     await s.bridge.onClientMessage({ type: "audio", data: pcm(4000) });
-    await s.bridge.onClientMessage({ type: "audio_end" });
+    await s.bridge.onClientMessage({ type: "mic", activo: false });
     expect(s.links[0]!.link.audioEnds).toBe(1);
   });
 
@@ -253,6 +253,33 @@ describe("fin de turno y mensaje escrito (RN-03.20, RN-03.24)", () => {
     await tick();
     expect(s.links[0]!.link.userTexts).toEqual(["hola"]);
     expect(s.saved.map((m) => m.contenido)).toEqual(["hola"]);
+  });
+});
+
+describe("micrófono silenciado y aviso de silencio (CA-03.19, RN-03.11, DEC-43)", () => {
+  const turno = { serverContent: { turnComplete: true } };
+  const esperar = () => new Promise((r) => setTimeout(r, 120));
+
+  it("silenciado no pregunta ni cierra, tampoco después de escribir", async () => {
+    const s = setup({ limits: { silencio_seg: 0.02 } });
+    await tick();
+    s.msg(turno);
+    await s.bridge.onClientMessage({ type: "mic", activo: false });
+    await esperar();
+    await s.bridge.onClientMessage({ type: "texto", texto: "20 sacos" });
+    s.msg(turno);
+    await esperar();
+    expect(s.links[0]!.link.texts).toHaveLength(1); // solo el saludo
+    expect(s.closes).toEqual([]);
+  });
+
+  it("al reactivar el micrófono vuelve a contar el silencio", async () => {
+    const s = setup({ limits: { silencio_seg: 0.02 } });
+    await tick();
+    await s.bridge.onClientMessage({ type: "mic", activo: false });
+    await s.bridge.onClientMessage({ type: "mic", activo: true });
+    await esperar();
+    expect(s.links[0]!.link.texts.length).toBeGreaterThan(1);
   });
 });
 

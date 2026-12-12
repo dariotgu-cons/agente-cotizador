@@ -25,6 +25,5 @@ const app = buildApp({
   logger: true,
   createBridge: runtime.createBridge,
   getLimits: runtime.getSessionLimits,
-  getModoMicrofono: runtime.getModoMicrofono,
 });
 await app.listen({ port: config.PORT, host: "0.0.0.0" });
