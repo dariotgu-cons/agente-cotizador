@@ -55,9 +55,19 @@ export interface BridgeOptions {
     /** Emite `pedir_correo` y espera el mensaje `correo` del cliente (null si lo omite). */
     solicitarCorreo: (motivo: "cotizacion" | "escalamiento") => Promise<string | null>;
   }) => Promise<SessionDeps>;
+  /** Límites de la sesión desde `configuracion` (RN-03.11, RN-03.12). */
+  getLimits?: () => Promise<VoiceLimits>;
   maxReintentos?: number;
   retryDelayMs?: number;
 }
+
+export interface VoiceLimits {
+  silencio_seg: number;
+  duracion_max_min: number;
+}
+export const DEFAULT_VOICE_LIMITS: VoiceLimits = { silencio_seg: 10, duracion_max_min: 15 };
+const MAX_AVISOS = 2;
+const DESPEDIDA_GRACIA_MS = 8_000;
 
 export const CONNECTION_LOST_MESSAGE = "Se perdió la conexión";
 const SALUDO_INICIAL = "Hola";
@@ -112,7 +122,7 @@ export function createGeminiLiveBridgeFactory(opts: BridgeOptions): BridgeFactor
   const maxReintentos = opts.maxReintentos ?? 3;
   const retryDelayMs = opts.retryDelayMs ?? 500;
 
-  return ({ sessionId, send }): VoiceBridge => {
+  return ({ sessionId, send, close: cerrarSocket }): VoiceBridge => {
     let link: LiveLink | null = null;
     let handle: string | null = null;
     let closed = false;
@@ -127,6 +137,71 @@ export function createGeminiLiveBridgeFactory(opts: BridgeOptions): BridgeFactor
       const p = cola.then(fn, fn);
       cola = p.catch(() => undefined);
       return p;
+    };
+
+    // Silencio (RN-03.11) y duración (RN-03.12).
+    let limits: VoiceLimits = DEFAULT_VOICE_LIMITS;
+    let silencioTimer: ReturnType<typeof setTimeout> | null = null;
+    let avisos = 0;
+    let despidiendo: string | null = null;
+    const timersDuracion: ReturnType<typeof setTimeout>[] = [];
+    let graciaTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const pararSilencio = () => {
+      if (silencioTimer) clearTimeout(silencioTimer);
+      silencioTimer = null;
+    };
+    const finalizarSesion = (motivo: string) => {
+      if (closed) return;
+      send({ type: "fin", motivo });
+      cerrarSocket?.(motivo);
+    };
+    const despedir = (motivo: string, instruccion: string) => {
+      if (closed || despidiendo) return;
+      despidiendo = motivo;
+      pararSilencio();
+      link?.sendText(instruccion);
+      // Se cierra al terminar la despedida; si Gemini no responde, tras una gracia.
+      graciaTimer = setTimeout(() => finalizarSesion(motivo), DESPEDIDA_GRACIA_MS);
+    };
+    const armarSilencio = () => {
+      pararSilencio();
+      if (closed || despidiendo) return;
+      silencioTimer = setTimeout(() => {
+        silencioTimer = null;
+        if (avisos >= MAX_AVISOS) {
+          despedir("silencio", "[Sistema] El cliente no responde. Despídete en una frase corta y cordial; su cotización queda guardada.");
+        } else {
+          avisos++;
+          link?.sendText("[Sistema] El cliente lleva un rato en silencio. Pregunta en una frase corta si sigue ahí.");
+        }
+      }, limits.silencio_seg * 1000);
+    };
+    const vozCliente = () => {
+      avisos = 0;
+      pararSilencio();
+    };
+    const iniciarDuracion = () => {
+      const maxMs = limits.duracion_max_min * 60_000;
+      if (maxMs > 60_000) {
+        timersDuracion.push(
+          setTimeout(
+            () => link?.sendText("[Sistema] Queda aproximadamente un minuto de sesión. Propón al cliente finalizar la cotización ahora."),
+            maxMs - 60_000,
+          ),
+        );
+      }
+      timersDuracion.push(
+        setTimeout(
+          () => despedir("duracion_maxima", "[Sistema] Se acabó el tiempo de la sesión. Despídete en una frase corta; la cotización queda guardada."),
+          maxMs,
+        ),
+      );
+    };
+    const limpiarTimers = () => {
+      pararSilencio();
+      timersDuracion.forEach(clearTimeout);
+      if (graciaTimer) clearTimeout(graciaTimer);
     };
 
     const solicitarCorreo = (): Promise<string | null> =>
@@ -193,7 +268,10 @@ export function createGeminiLiveBridgeFactory(opts: BridgeOptions): BridgeFactor
         for (const p of sc.modelTurn?.parts ?? []) {
           if (p.inlineData?.data) send({ type: "audio", data: p.inlineData.data });
         }
-        if (sc.inputTranscription?.text) textoCliente += sc.inputTranscription.text;
+        if (sc.inputTranscription?.text) {
+          textoCliente += sc.inputTranscription.text;
+          vozCliente();
+        }
         if (sc.outputTranscription?.text) {
           vaciarCliente();
           textoPaula += sc.outputTranscription.text;
@@ -206,6 +284,8 @@ export function createGeminiLiveBridgeFactory(opts: BridgeOptions): BridgeFactor
         if (sc.turnComplete) {
           vaciarCliente();
           vaciarPaula();
+          if (despidiendo) finalizarSesion(despidiendo);
+          else armarSilencio();
         }
       }
       if (m.toolCall?.functionCalls?.length) {
@@ -252,11 +332,13 @@ export function createGeminiLiveBridgeFactory(opts: BridgeOptions): BridgeFactor
     // Arranque: Paula habla primero (RN-03.5).
     void (async () => {
       try {
+        limits = (await opts.getLimits?.().catch(() => undefined)) ?? DEFAULT_VOICE_LIMITS;
         deps = await opts.createDeps({
           sessionId,
           solicitarCorreo: () => solicitarCorreo(),
         });
         (await abrir(null)).sendText(SALUDO_INICIAL);
+        iniciarDuracion();
       } catch {
         send({ type: "error", message: CONNECTION_LOST_MESSAGE });
       }
@@ -274,6 +356,7 @@ export function createGeminiLiveBridgeFactory(opts: BridgeOptions): BridgeFactor
       async close() {
         if (closed) return;
         closed = true;
+        limpiarTimers();
         correoPendiente?.(null);
         correoPendiente = null;
         vaciarCliente();

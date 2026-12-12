@@ -1,6 +1,6 @@
 import { buildApp } from "./app.js";
 import { ConfigError, loadConfig } from "./config.js";
-import { createProductionBridgeFactory } from "./voice/live-runtime.js";
+import { createProductionRuntime } from "./voice/live-runtime.js";
 
 let config;
 try {
@@ -13,5 +13,6 @@ try {
   throw err;
 }
 
-const app = buildApp({ logger: true, createBridge: createProductionBridgeFactory(config) });
+const runtime = createProductionRuntime(config);
+const app = buildApp({ logger: true, createBridge: runtime.createBridge, getLimits: runtime.getSessionLimits });
 await app.listen({ port: config.PORT, host: "0.0.0.0" });
