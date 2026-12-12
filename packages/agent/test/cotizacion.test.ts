@@ -193,12 +193,18 @@ describe("tools de cotización", () => {
     const { deps, repo } = setup();
     expect(await agregarItem(deps, { sku: "CEM-001", cantidad: 2.0004 })).toMatchObject({ agregado: false, motivo: "cantidad_invalida" });
     expect(await agregarItem(deps, { sku: "CEM-001", cantidad: 2.0001 })).toMatchObject({ agregado: false });
-    expect(await agregarItem(deps, { sku: "CEM-004", cantidad: 2.5 })).toMatchObject({ agregado: false, motivo: "cantidad_decimal_no_soportada" });
     expect(repo.borradores.size).toBe(0);
     await agregarItem(deps, { sku: "CEM-004", cantidad: 2 });
-    expect(await agregarItem(deps, { sku: "CEM-004", cantidad: 0.5, modo: "sumar" })).toMatchObject({ agregado: false });
-    expect(await actualizarItem(deps, { sku: "CEM-004", cantidad: 1.5 })).toMatchObject({ actualizado: false, motivo: "cantidad_decimal_no_soportada" });
+    expect(await agregarItem(deps, { sku: "CEM-004", cantidad: 0.0005, modo: "sumar" })).toMatchObject({ agregado: false });
     expect(repo.borradores.get("c1")!.lineas[0]!.cantidad).toBe(2);
+  });
+
+  it("CA-04.1/RN-02.5 decimal válido en producto con permite_decimal", async () => {
+    const { deps, repo } = setup();
+    const r = await agregarItem(deps, { sku: "CEM-004", cantidad: 2.5 });
+    expect(r).toMatchObject({ agregado: true, linea: { cantidad: 2.5, bruto: "245.00", neto: "245.00" }, totales: { subtotal_neto: "245.00", iva: "31.85", total: "276.85" } });
+    expect(await actualizarItem(deps, { sku: "CEM-004", cantidad: 1.125 })).toMatchObject({ actualizado: true, totales: { subtotal_neto: "110.25" } });
+    expect(repo.borradores.get("c1")!.lineas[0]!.cantidad).toBe(1.125);
   });
 
   it("valida entradas con Zod", async () => {
