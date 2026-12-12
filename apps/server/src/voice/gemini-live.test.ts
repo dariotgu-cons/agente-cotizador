@@ -1,3 +1,4 @@
+import { escalarAHumano } from "@paula/agent";
 import { describe, expect, it, vi } from "vitest";
 import {
   buildLiveConfig,
@@ -288,5 +289,22 @@ describe("CA-03.8: corte de red", () => {
     await tick();
     expect(s.links[1]!.handle).toBe("H1");
     expect(s.sent.find((m) => m.type === "error")).toBeUndefined();
+  });
+});
+
+describe("CA-03.9: escalamiento a nivel puente", () => {
+  it("la tool call escalar_a_humano ejecuta la tool real y la conversación queda escalada", async () => {
+    const escaladas: string[] = [];
+    const deps = {
+      conversacionId: "c1",
+      cotizaciones: { marcarEscalada: async (_c: string, m: string) => void escaladas.push(m) },
+    } as unknown as Parameters<typeof escalarAHumano>[0];
+    const s = setup({ ejecutar: async (name, args) => (name === "escalar_a_humano" ? escalarAHumano(deps, args) : {}) });
+    await tick();
+    s.msg({ toolCall: { functionCalls: [{ id: "e1", name: "escalar_a_humano", args: { motivo: "pidió hablar con una persona" } }] } });
+    await tick();
+    expect(escaladas).toEqual(["pidió hablar con una persona"]);
+    expect(s.links[0]!.link.responses).toEqual([{ id: "e1", name: "escalar_a_humano", response: { output: { escalada: true } } }]);
+    expect(s.saved.find((m) => m.tool === "escalar_a_humano")).toBeDefined();
   });
 });
