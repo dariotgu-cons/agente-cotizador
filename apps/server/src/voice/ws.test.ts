@@ -1,0 +1,67 @@
+import { afterEach, describe, expect, it } from "vitest";
+import { buildApp } from "../app.js";
+import { LIMIT_MESSAGE } from "./protocol.js";
+
+let app: ReturnType<typeof buildApp>;
+afterEach(async () => {
+  await app?.close();
+});
+
+async function start() {
+  app = buildApp();
+  await app.ready();
+  const addr = await app.listen({ port: 0, host: "127.0.0.1" });
+  return addr.replace("http", "ws");
+}
+
+describe("POST /session y /ws (RN-03.13)", () => {
+  it("entrega token corto", async () => {
+    app = buildApp();
+    const res = await app.inject({ method: "POST", url: "/session" });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().token).toMatch(/^[\w-]{10,20}$/);
+  });
+
+  it("CA-03.7: la sexta sesión en una hora desde la misma IP se rechaza", async () => {
+    app = buildApp({ getLimits: () => ({ sesiones_por_ip_hora: 5, sesiones_simultaneas: 99 }) });
+    for (let i = 0; i < 5; i++) {
+      expect((await app.inject({ method: "POST", url: "/session" })).statusCode).toBe(200);
+    }
+    const res = await app.inject({ method: "POST", url: "/session" });
+    expect(res.statusCode).toBe(429);
+    expect(res.json().mensaje).toBe(LIMIT_MESSAGE);
+  });
+
+  it("rechaza al exceder sesiones simultáneas", async () => {
+    app = buildApp({ getLimits: () => ({ sesiones_por_ip_hora: 99, sesiones_simultaneas: 1 }) });
+    expect((await app.inject({ method: "POST", url: "/session" })).statusCode).toBe(200);
+    expect((await app.inject({ method: "POST", url: "/session" })).statusCode).toBe(429);
+  });
+
+  it("/ws rechaza sin token o con token inválido", async () => {
+    const base = await start();
+    for (const q of ["", "?token=nope"]) {
+      const ws = new WebSocket(`${base}/ws${q}`);
+      const ok = await new Promise<boolean>((r) => {
+        ws.onopen = () => r(true);
+        ws.onerror = () => r(false);
+      });
+      expect(ok).toBe(false);
+    }
+  });
+
+  it("/ws acepta token válido una sola vez y envía ready", async () => {
+    const base = await start();
+    const { token } = (await app.inject({ method: "POST", url: "/session" })).json();
+    const ws = new WebSocket(`${base}/ws?token=${token}`);
+    const msg = await new Promise<string>((r) => (ws.onmessage = (e) => r(String(e.data))));
+    expect(JSON.parse(msg)).toEqual({ type: "ready" });
+    const ws2 = new WebSocket(`${base}/ws?token=${token}`);
+    const ok = await new Promise<boolean>((r) => {
+      ws2.onopen = () => r(true);
+      ws2.onerror = () => r(false);
+    });
+    expect(ok).toBe(false);
+    ws.close();
+  });
+});

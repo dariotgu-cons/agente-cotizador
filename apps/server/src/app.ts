@@ -1,9 +1,23 @@
 import Fastify from "fastify";
 import { healthRoutes } from "./routes/health.js";
+import { sessionRoutes } from "./routes/session.js";
+import { wsRoutes } from "./voice/ws-handler.js";
+import { SessionStore, type SessionLimits } from "./voice/sessions.js";
+import type { BridgeFactory } from "./voice/protocol.js";
 
-export function buildApp(opts: { logger?: boolean } = {}) {
+export function buildApp(
+  opts: {
+    logger?: boolean;
+    sessions?: SessionStore;
+    getLimits?: () => SessionLimits | Promise<SessionLimits>;
+    createBridge?: BridgeFactory;
+  } = {},
+) {
   const app = Fastify({ logger: opts.logger ?? false });
+  const sessions = opts.sessions ?? new SessionStore(opts.getLimits);
   app.register(healthRoutes);
+  app.register(sessionRoutes(sessions));
+  app.register(wsRoutes(sessions, opts.createBridge));
   app.get("/", async (_req, reply) => {
     return reply
       .type("text/html; charset=utf-8")
