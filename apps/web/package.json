@@ -4,7 +4,11 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "echo \"web: pendiente (Vite se configura en una tarea posterior)\"",
+    "dev": "vite",
+    "build": "vite build",
     "typecheck": "tsc -p tsconfig.json"
+  },
+  "devDependencies": {
+    "vite": "^8.4.2"
   }
 }
