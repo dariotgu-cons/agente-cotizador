@@ -12,6 +12,14 @@ describe("prompt de Paula", () => {
   });
 });
 
+describe("alias regionales (RN-01.6)", () => {
+  it("el prompt manda usar el término del cliente, aclarar el oficial y no inventar equivalencias", () => {
+    for (const t of ["coincidio_sinonimo", "término del cliente", "nombre oficial", "No inventes equivalencias"]) {
+      expect(prompt).toContain(t);
+    }
+  });
+});
+
 describe("tools del agente de texto", () => {
   it("declara las 8 tools", () => {
     expect(functionDeclarations()).toHaveLength(8);
