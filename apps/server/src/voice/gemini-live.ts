@@ -117,6 +117,22 @@ export function createGeminiConnector(o: {
   };
 }
 
+/** RMS mínimo (Int16, 0-32768) para considerar que el cliente está hablando y no solo ruido de fondo. */
+const UMBRAL_VOZ_RMS = 500;
+
+/** Energía de un fragmento PCM16 little-endian en base64 (actividad de voz real, sin esperar la transcripción). */
+export function hayVozPcm16(base64: string): boolean {
+  const buf = Buffer.from(base64, "base64");
+  const n = Math.floor(buf.length / 2);
+  if (n === 0) return false;
+  let suma = 0;
+  for (let i = 0; i < n; i++) {
+    const v = buf.readInt16LE(i * 2);
+    suma += v * v;
+  }
+  return Math.sqrt(suma / n) >= UMBRAL_VOZ_RMS;
+}
+
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 /** Registra fallos del puente de voz (solo el mensaje; nunca llaves ni audio). */
@@ -355,7 +371,11 @@ export function createGeminiLiveBridgeFactory(opts: BridgeOptions): BridgeFactor
 
     return {
       onClientMessage(msg: ClientMessage) {
-        if (msg.type === "audio") link?.sendAudio(msg.data);
+        if (msg.type === "audio") {
+          // La transcripción de entrada llega tarde: la voz real se detecta por energía (RN-03.11).
+          if (!despidiendo && hayVozPcm16(msg.data)) vozCliente();
+          link?.sendAudio(msg.data);
+        }
         else if (msg.type === "correo") {
           const r = correoPendiente;
           correoPendiente = null;

@@ -249,6 +249,26 @@ describe("silencios y duración (RN-03.11, RN-03.12)", () => {
     }
   });
 
+  it("RN-03.11: cliente hablando largo sin transcripción aún no recibe '¿sigues ahí?'", async () => {
+    vi.useFakeTimers();
+    try {
+      const s = setup({ limits: { silencio_seg: 10, duracion_max_min: 15 } });
+      await vi.advanceTimersByTimeAsync(5);
+      paulaTermina(s);
+      const voz = Buffer.from(new Int16Array(1600).fill(4000).buffer).toString("base64");
+      for (let i = 0; i < 30; i++) {
+        await vi.advanceTimersByTimeAsync(1_000);
+        await s.bridge.onClientMessage({ type: "audio", data: voz });
+      }
+      expect(s.links[0]!.link.texts.length).toBe(1); // solo el saludo
+      paulaTermina(s); // Paula responde y el cliente calla: el aviso sigue funcionando
+      await vi.advanceTimersByTimeAsync(10_500);
+      expect(s.links[0]!.link.texts.length).toBe(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("CA-03.5: a los 14 min propone finalizar; a los 15 min la sesión se cierra", async () => {
     vi.useFakeTimers();
     try {
