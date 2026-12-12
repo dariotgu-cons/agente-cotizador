@@ -12,6 +12,11 @@ describe("seed T-1.2", () => {
     expect(cat.every((p) => p.sinonimos.length > 0)).toBe(true);
   });
 
+  it("RN-01.6: sinónimos regionales en el seed", () => {
+    expect(cat.every((p) => p.sinonimos.length >= 3)).toBe(true);
+    expect(cat.find((p) => p.sku === "BLO-005")!.sinonimos).toContain("grava");
+  });
+
   it("existencias: 25 disponibles, 3 bajo, 2 agotados (SPEC-06)", () => {
     const c = { disponible: 0, bajo: 0, agotado: 0 };
     for (const p of cat) c[estadoInventario(p.existencia, p.existencia_minima)]++;
