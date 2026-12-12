@@ -177,6 +177,7 @@ export function createGeminiLiveBridgeFactory(opts: BridgeOptions): BridgeFactor
     let textoCliente = "";
     let textoPaula = "";
     let deps: SessionDeps | null = null;
+    let clienteRegistrado = false;
     // Medición de latencia (opts.timing): última energía de voz del cliente y fin del último toolResponse.
     let ultimaVozAt: number | null = null;
     let toolRespAt: number | null = null;
@@ -358,6 +359,7 @@ export function createGeminiLiveBridgeFactory(opts: BridgeOptions): BridgeFactor
     /** Eventos al navegador: salen del servidor con datos de las tools, no del modelo (RN-04.15). */
     async function emitirEventos(name: string, salida: unknown): Promise<void> {
       const o = (salida ?? {}) as Record<string, unknown>;
+      if (name === "registrar_cliente" && typeof o.cliente_id === "string") clienteRegistrado = true;
       if (name === "buscar_productos" && Array.isArray(o.resultados)) {
         send({ type: "productos_sugeridos", productos: o.resultados });
       } else if (
@@ -365,7 +367,11 @@ export function createGeminiLiveBridgeFactory(opts: BridgeOptions): BridgeFactor
         (name === "actualizar_item" && o.actualizado === true) ||
         name === "ver_cotizacion"
       ) {
-        send({ type: "cotizacion_actualizada", cotizacion: await medir("ver()", () => deps!.ver()) });
+        const cotizacion = await medir("ver()", () => deps!.ver());
+        // Paula llama ver_cotizacion para leer el resumen antes de finalizar (RN-04.18).
+        const lineas = (cotizacion as { lineas?: unknown[] } | null)?.lineas ?? [];
+        const confirmar = name === "ver_cotizacion" && clienteRegistrado && lineas.length > 0;
+        send({ type: "cotizacion_actualizada", cotizacion, ...(confirmar ? { confirmar } : {}) });
       } else if (name === "finalizar_cotizacion" && o.finalizada === true && typeof o.url === "string") {
         send({ type: "cotizacion_finalizada", url: o.url });
       }

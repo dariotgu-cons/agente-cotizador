@@ -33,3 +33,14 @@ describe("tools del agente de texto", () => {
     expect(r).toMatchObject({ error: "entrada_invalida" });
   });
 });
+
+describe("confirmación antes de finalizar (RN-04.18, RN-04.18a, CA-04.14)", () => {
+  it("manda leer líneas y total con IVA, preguntar y esperar el sí", () => {
+    for (const t of ["ver_cotizacion", "¿la confirmamos?", "más de 3 líneas", "las 3 primeras", "IVA incluido", "Confirmar cotización"]) {
+      expect(prompt).toContain(t);
+    }
+  });
+  it("con 'no' o 'cambiar' no llama finalizar_cotizacion", () => {
+    expect(prompt).toContain('Si dice "no" o "cambiar", NO llames finalizar_cotizacion');
+  });
+});

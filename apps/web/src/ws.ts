@@ -5,6 +5,8 @@ import { TONE_TAIL_MS, Tones } from "./audio/tones.js";
 
 /** Espera sin respuesta de Paula antes del tono de "procesando" (RN-03.22). */
 export const PROCESSING_DELAY_MS = 1500;
+/** Mismo límite que valida el servidor en `{type:"texto"}`. */
+export const MAX_TEXTO = 2000;
 
 export type ServerEvent = { type: string; [key: string]: unknown };
 
@@ -147,8 +149,8 @@ export class VoiceClient {
     else if (event.type === "audio" && typeof event.data === "string") {
       this.clearProcessing();
       // mientras el cliente mantiene el botón, el resto del audio anterior de Paula se descarta
-      if (!this.isPressed) this.player.enqueue(base64ToBytes(event.data));
-      return;
+      if (this.isPressed) return;
+      this.player.enqueue(base64ToBytes(event.data));
     } else if (event.type === "ready") {
       this.isReady = true;
       this.micMode = this.choice ?? parseMicMode(event.modo_microfono) ?? "presionar";
@@ -164,6 +166,15 @@ export class VoiceClient {
   /** Envía el correo escrito en pantalla (RN-03.15). */
   sendCorreo(correo: string): void {
     this.send({ type: "correo", correo });
+  }
+
+  /** Mensaje escrito en la misma sesión (RN-03.24). El servidor lo devuelve como `transcript`. */
+  sendTexto(texto: string): boolean {
+    const limpio = texto.trim();
+    if (!this.isReady || !limpio || limpio.length > MAX_TEXTO || this.socket?.readyState !== WebSocket.OPEN) return false;
+    this.send({ type: "texto", texto: limpio });
+    this.armProcessing();
+    return true;
   }
 
   stop(): void {

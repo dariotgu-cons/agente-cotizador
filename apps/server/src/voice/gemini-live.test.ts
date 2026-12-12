@@ -513,3 +513,39 @@ describe("CA-03.9: escalamiento a nivel puente", () => {
     expect(s.saved.find((m) => m.tool === "escalar_a_humano")).toBeDefined();
   });
 });
+
+describe("confirmación en pantalla (RN-04.18)", () => {
+  const unaLinea = { lineas: [{ sku: "A" }], totales: { subtotal_neto: "1.00", iva: "0.13", total: "1.13" } };
+  const llamar = async (nombres: string[], cotizacion: unknown = unaLinea) => {
+    const sent: ServerMessage[] = [];
+    let cb!: LiveCallbacks;
+    const bridge = createGeminiLiveBridgeFactory({
+      connect: async (_h, c) => {
+        cb = c;
+        return new FakeLink();
+      },
+      createDeps: async () => ({
+        ejecutar: async (n) => (n === "registrar_cliente" ? { cliente_id: "c1" } : {}),
+        ver: async () => cotizacion,
+        guardar: async () => {},
+      }),
+    })({ sessionId: "s", send: (m) => sent.push(m) });
+    await tick();
+    for (const name of nombres) {
+      cb.onmessage({ toolCall: { functionCalls: [{ id: name, name, args: {} }] } });
+      await tick();
+    }
+    await bridge.close("fin");
+    return sent.filter((m) => m.type === "cotizacion_actualizada");
+  };
+
+  it("ver_cotizacion con cliente registrado pide confirmación en pantalla", async () => {
+    const [ev] = await llamar(["registrar_cliente", "ver_cotizacion"]);
+    expect(ev).toEqual({ type: "cotizacion_actualizada", cotizacion: unaLinea, confirmar: true });
+  });
+  it("sin nombre de cliente o sin líneas no la pide", async () => {
+    expect((await llamar(["ver_cotizacion"]))[0]).not.toHaveProperty("confirmar");
+    const vacia = { lineas: [], totales: unaLinea.totales };
+    expect((await llamar(["registrar_cliente", "ver_cotizacion"], vacia))[0]).not.toHaveProperty("confirmar");
+  });
+});

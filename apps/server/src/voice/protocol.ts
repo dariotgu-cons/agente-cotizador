@@ -28,7 +28,8 @@ export type ServerMessage =
   | { type: "interrupted" }
   | { type: "transcript"; role: "user" | "paula"; text: string }
   | { type: "productos_sugeridos"; productos: unknown[] }
-  | { type: "cotizacion_actualizada"; cotizacion: unknown }
+  // `confirmar`: la pantalla muestra el resumen con "Confirmar cotización" (RN-04.18).
+  | { type: "cotizacion_actualizada"; cotizacion: unknown; confirmar?: boolean }
   | { type: "pedir_correo" }
   | { type: "cotizacion_finalizada"; url: string }
   | { type: "error"; message: string }

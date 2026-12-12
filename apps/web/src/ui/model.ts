@@ -115,4 +115,27 @@ export const ESTADO_TEXTO: Record<UiState, string> = {
 
 export const TEXTO_PRESIONAR = "Mantén presionado para hablar"; // RN-03.20
 
+export interface MensajeVista {
+  role: "user" | "paula";
+  text: string;
+}
+
+export const MAX_MENSAJES = 6;
+
+/** Conversación en texto (RN-03.24). Solo se alimenta con los `transcript` del servidor: lo escrito no se pinta dos veces. */
+export function agregarMensaje(mensajes: MensajeVista[], evento: unknown): MensajeVista[] {
+  const e = rec(evento);
+  const text = str(e.text).trim();
+  if ((e.role !== "user" && e.role !== "paula") || !text) return mensajes;
+  return [...mensajes, { role: e.role, text } as MensajeVista].slice(-MAX_MENSAJES);
+}
+
+/** Lo que envía el botón "Confirmar cotización" por el contrato de texto (RN-04.18a). */
+export const TEXTO_CONFIRMAR = "Sí, confirmo la cotización.";
+
+/** "no" o "cambiar" devuelven a la edición: se retira el botón de confirmar (RN-04.18a). */
+export function esRechazo(texto: string): boolean {
+  return /^\W*(no|cambiar|cambia)(?![\p{L}\p{N}])/iu.test(texto);
+}
+
 export const AVISO_TRANSCRIPCION = "La conversación se transcribe para preparar tu cotización"; // RN-03.4
