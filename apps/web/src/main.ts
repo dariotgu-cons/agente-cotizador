@@ -5,6 +5,9 @@ import {
   type CotizacionVista,
   type UiState,
   ESTADO_TEXTO,
+  VISOR_REPOSO,
+  visorTrasCotizacion,
+  visorTrasSugerencias,
   RESALTE_MS,
   TEXTO_CONFIRMAR,
   TEXTO_PRESIONAR,
@@ -16,7 +19,7 @@ import {
   parseCotizacion,
   parseTarjetas,
 } from "./ui/model.js";
-import { renderLineas, renderResumen, renderTarjetas, renderTotales } from "./ui/render.js";
+import { renderLineas, renderResumen, renderTotales, renderVisor } from "./ui/render.js";
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
 
@@ -57,6 +60,7 @@ let resalteTimer: ReturnType<typeof setTimeout> | undefined;
 let hablandoTimer: ReturnType<typeof setTimeout> | undefined;
 let escribiendo = false;
 let porConfirmar = false;
+let visor = VISOR_REPOSO;
 
 let estadoActual: UiState = "inicio";
 
@@ -144,6 +148,10 @@ function pintarCotizacion(resaltadas: ReadonlySet<string>): void {
   el.desglose.innerHTML = cotizacion.lineas.length ? t.desglose : "";
 }
 
+function pintarVisor(): void {
+  el.tarjetas.innerHTML = renderVisor(visor);
+}
+
 function onEvent(e: ServerEvent): void {
   switch (e.type) {
     case "ready":
@@ -164,12 +172,14 @@ function onEvent(e: ServerEvent): void {
       setEstado("escuchando");
       break;
     case "productos_sugeridos":
-      el.tarjetas.innerHTML = renderTarjetas(parseTarjetas(e.productos));
-      el.tarjetas.scrollIntoView({ block: "nearest" });
+      visor = visorTrasSugerencias(visor, parseTarjetas(e.productos));
+      pintarVisor();
       break;
     case "cotizacion_actualizada": {
       const next = parseCotizacion(e.cotizacion);
       const cambiadas = new Set(lineasCambiadas(cotizacion, next));
+      visor = visorTrasCotizacion(visor, cotizacion, next);
+      pintarVisor();
       cotizacion = next;
       pintarCotizacion(cambiadas);
       el.lineas.querySelector(".linea--resaltada")?.scrollIntoView({ block: "nearest" });
@@ -312,4 +322,13 @@ el.formCorreo.addEventListener("submit", (ev) => {
   el.formCorreo.hidden = true;
 });
 void correoGuardado;
+// una imagen que no carga deja a la vista su marcador (RN-04.21); "error" no burbujea, de ahí la captura
+document.addEventListener(
+  "error",
+  (ev) => {
+    if (ev.target instanceof HTMLImageElement) ev.target.remove();
+  },
+  true,
+);
+pintarVisor();
 pintarMicrofono();

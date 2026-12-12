@@ -17,7 +17,7 @@ Definir los productos que Paula puede cotizar y cómo los encuentra cuando el cl
 - **RN-01.9** Si hay varias coincidencias de un mismo producto base (ej. varilla 3/8 y 1/2), Paula pregunta cuál antes de agregarlo.
 - **RN-01.10** El catálogo se edita en el panel de administración (SPEC-07); los cambios se ven en la siguiente búsqueda, sin caché.
 - **RN-01.11** Las existencias y cómo afectan la cotización se definen en SPEC-06 (inventario).
-- **RN-01.12** Cada producto tiene una imagen principal (`imagen_url`), guardada en el bucket público `productos` de Supabase Storage. Sin imagen, se muestra una imagen genérica de su categoría. La imagen no se envía al modelo: el servidor la manda al navegador cuando el producto se menciona o se agrega (DEC-21).
+- **RN-01.12** Cada producto tiene una imagen principal (`imagen_url`), guardada en el bucket público `productos` de Supabase Storage. Sin imagen, se muestra una imagen genérica de su categoría; si tampoco la hay o no carga, un marcador con el nombre (SPEC-04 RN-04.21). La imagen no se envía al modelo: el servidor la manda al navegador cuando el producto se menciona o se agrega (DEC-21).
 
 ## Parámetros
 | Nombre | Valor por defecto | Dónde vive |

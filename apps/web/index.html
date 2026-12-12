@@ -16,6 +16,11 @@
         </div>
       </header>
 
+      <!-- Área de imagen de materiales: siempre en pantalla y de alto fijo (RN-04.20) -->
+      <section id="visor" class="visor" aria-label="Imágenes de materiales">
+        <ul id="tarjetas" class="tarjetas" aria-live="polite"></ul>
+      </section>
+
       <main class="contenido">
         <p id="aviso" class="aviso">La conversación se transcribe para preparar tu cotización</p>
         <p id="mensaje" class="mensaje" role="alert" hidden></p>
@@ -46,8 +51,6 @@
           <p id="correo-error" class="correo__error" role="alert" hidden>Revisa el formato del correo (ej. nombre@dominio.com).</p>
           <button class="btn btn--primario" type="submit">Enviar correo</button>
         </form>
-
-        <ul id="tarjetas" class="tarjetas" aria-label="Productos sugeridos"></ul>
       </main>
 
       <footer class="barra">
