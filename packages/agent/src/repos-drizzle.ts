@@ -35,7 +35,8 @@ export function createCatalogoRepo(db: Db): CatalogoRepo {
 
 export async function cargarReglas(db: Db): Promise<ReglaPrecio[]> {
   const rows = await db
-    .select({ sku: productos.sku, cantidadMin: reglasPrecio.cantidadMin, pct: reglasPrecio.pct, tipo: reglasPrecio.tipo })
+    .select({ sku: productos.sku, cantidadMin: reglasPrecio.cantidadMin, pct: reglasPrecio.pct, tipo: reglasPrecio.tipo,
+      activa: reglasPrecio.activa, vigenteDesde: reglasPrecio.vigenteDesde, vigenteHasta: reglasPrecio.vigenteHasta })
     .from(reglasPrecio)
     .innerJoin(productos, eq(productos.id, reglasPrecio.productoId));
   return rows.map((r) => ({
@@ -43,9 +44,9 @@ export async function cargarReglas(db: Db): Promise<ReglaPrecio[]> {
     tipo: r.tipo,
     cantidad_min: Number(r.cantidadMin),
     pct: r.pct,
-    activa: true,
-    vigente_desde: null,
-    vigente_hasta: null,
+    activa: r.activa,
+    vigente_desde: r.vigenteDesde,
+    vigente_hasta: r.vigenteHasta,
   }));
 }
 
