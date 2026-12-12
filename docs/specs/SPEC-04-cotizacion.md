@@ -1,6 +1,6 @@
 # SPEC-04 Armado de la cotización y panel en vivo
 
-Estado: APROBADA (2026-12-11), actualizada 2026-12-11 (DEC-38, DEC-40)
+Estado: APROBADA (2026-12-11), actualizada 2026-12-11 (DEC-37, DEC-39)
 
 ## Objetivo
 Definir las tools con las que Paula arma la cotización, sus validaciones, y lo que el cliente ve en pantalla mientras habla: productos con imagen, líneas y totales en vivo.
@@ -18,7 +18,7 @@ Definir las tools con las que Paula arma la cotización, sus validaciones, y lo 
 - **RN-04.16** Paula pregunta la cantidad solo cuando el producto está definido: el cliente nombró algo que coincide con un único producto, o eligió uno de los sugeridos. Si la petición es genérica ("cemento", "pintura") y hay varias coincidencias, Paula menciona hasta 3 opciones y pregunta cuál necesita, sin preguntar cantidad. La pregunta de cantidad usa la unidad del producto (sacos, metros, galones) (DEC-27, RN-01.9).
 - **RN-04.17** Si el cliente ya dio producto exacto y cantidad en la misma frase ("20 sacos de cemento gris"), Paula pasa directo a confirmar (RN-04.2).
 
-- **RN-04.18** Antes de `finalizar_cotizacion`, Paula lee las líneas (producto, cantidad y total de línea) y el total con IVA incluido, y pregunta "¿la confirmamos?". Si hay más de 3 líneas, lee las 3 primeras y después el total. La pantalla muestra el mismo resumen con el botón "Confirmar cotización" (DEC-38).
+- **RN-04.18** Antes de `finalizar_cotizacion`, Paula lee las líneas (producto, cantidad y total de línea) y el total con IVA incluido, y pregunta "¿la confirmamos?". Si hay más de 3 líneas, lee las 3 primeras y después el total. La pantalla muestra el mismo resumen con el botón "Confirmar cotización" (DEC-37).
 - **RN-04.18a** La cotización solo se finaliza con un "sí" del cliente o con el botón "Confirmar cotización". Si el cliente dice "no" o "cambiar", vuelve a la edición y no se finaliza.
 
 **Validaciones de `agregar_item` y `actualizar_item`** (el servidor responde un código; Paula lo explica en una frase)
@@ -40,7 +40,7 @@ Definir las tools con las que Paula arma la cotización, sus validaciones, y lo 
 - **RN-04.14** El panel es de solo lectura; todos los cambios se hacen hablando con Paula (DEC-28).
 - **RN-04.15** Los eventos al navegador salen del servidor, nunca del modelo: `productos_sugeridos`, `cotizacion_actualizada`, `pedir_correo`, `cotizacion_finalizada`.
 
-**Accesibilidad en obra (DEC-40)**
+**Accesibilidad en obra (DEC-39)**
 - **RN-04.19** Los botones de acción miden al menos 48 px de alto. Todos los textos y botones tienen contraste mínimo 4.5:1 (WCAG AA), para leer con sol directo en el celular.
 
 ## Contratos de tools
