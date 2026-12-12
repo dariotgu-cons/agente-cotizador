@@ -1,6 +1,7 @@
 import { startCapture, type Capture } from "./audio/capture.js";
 import { Player } from "./audio/player.js";
 import { TONE_TAIL_MS, Tones } from "./audio/tones.js";
+import { parseAudioVariant, setAudioSession, showVariantLabel } from "./audio/variant.js";
 
 /** Espera sin respuesta de Paula antes del tono de "procesando" (RN-03.22). */
 export const PROCESSING_DELAY_MS = 1500;
@@ -40,8 +41,13 @@ export function base64ToBytes(b64: string): ArrayBuffer {
 export class VoiceClient {
   private socket: WebSocket | null = null;
   private capture: Capture | null = null;
-  readonly player = new Player();
-  readonly tones = new Tones(() => this.player.context);
+  private readonly variant = parseAudioVariant(globalThis.location?.search ?? "");
+  private readonly variantNotes: string[] = [];
+  readonly player = new Player(this.variant);
+  readonly tones = new Tones(
+    () => this.player.context,
+    () => this.player.destination,
+  );
 
   private captureError: Error | null = null;
   private isReady = false;
@@ -50,7 +56,19 @@ export class VoiceClient {
   private processingTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(private readonly opts: VoiceClientOptions) {
-    this.player.onStats = (stats) => this.send({ type: "audio_stats", ...stats });
+    this.player.onStats = (stats) => this.send({ type: "audio_stats", ...stats, variante: this.variantName });
+    this.player.onFallback = () => this.noteVariant(`${this.variant.salida} no disponible`);
+  }
+
+  /** Variante de audio activa, con lo que el navegador no dejó usar. */
+  get variantName(): string {
+    const notas = this.variantNotes.length ? ` (${this.variantNotes.join(", ")})` : "";
+    return this.variant.nombre + notas;
+  }
+
+  private noteVariant(nota: string): void {
+    this.variantNotes.push(nota);
+    showVariantLabel(this.variantName);
   }
 
   get ready(): boolean {
@@ -81,6 +99,9 @@ export class VoiceClient {
   }
 
   async start(): Promise<void> {
+    // la categoría de audio se pide antes de crear el AudioContext y abrir el micrófono
+    if (this.variant.sesion && !setAudioSession("play-and-record")) this.noteVariant("sesion no disponible");
+    showVariantLabel(this.variantName);
     await this.player.init();
     const socket = new WebSocket(this.opts.url);
     this.socket = socket;
@@ -101,13 +122,21 @@ export class VoiceClient {
       socket.onerror = () => reject(new Error("No se pudo conectar con Paula."));
     });
     try {
-      this.capture = await startCapture((pcm) => {
-        if (this.isReady && !this.isMuted) this.send({ type: "audio", data: bytesToBase64(pcm) });
-      });
+      const capture = await startCapture(
+        (pcm) => {
+          if (this.isReady && !this.isMuted) this.send({ type: "audio", data: bytesToBase64(pcm) });
+        },
+        undefined,
+        this.variant.compuerta ? () => this.player.outputLevel() : undefined,
+      );
+      // la sesión pudo cerrarse mientras se abría el micrófono: releaseMic() ya pasó
+      if (socket.readyState === WebSocket.OPEN) this.capture = capture;
+      else capture.stop();
     } catch (err) {
       // sin micrófono la sesión no se cierra: se conversa por texto (CA-03.17)
       this.captureError = err instanceof Error ? err : new Error(String(err));
     }
+    void this.player.confirmOutput(); // sin await: play() puede quedar pendiente
   }
 
   handleEvent(raw: string): void {
@@ -172,7 +201,10 @@ export class VoiceClient {
   }
 
   private closePlayerLater(): void {
-    setTimeout(() => void this.player.close(), TONE_TAIL_MS);
+    setTimeout(() => {
+      void this.player.close();
+      if (this.variant.sesion) setAudioSession("auto");
+    }, TONE_TAIL_MS);
   }
 
   private releaseMic(): void {

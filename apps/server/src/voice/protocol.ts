@@ -17,6 +17,7 @@ export const clientMessageSchema = z.discriminatedUnion("type", [
     sample_rate: z.number().int().positive(),
     estado: z.string().max(20),
     cortes: z.number().int().nonnegative(),
+    variante: z.string().max(120).optional(), // `?audio=` activo en el navegador
   }),
   // El cliente silenció o reactivó su micrófono (RN-03.20, RN-03.11).
   z.object({ type: z.literal("mic"), activo: z.boolean() }),
