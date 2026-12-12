@@ -44,3 +44,16 @@ describe("salida de Paula (RN-03.8)", () => {
     expect(aviso).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("salida sin MediaStreamDestination (RN-03.8)", () => {
+  for (const variante of ["elemento", "loopback"]) {
+    it(`${variante}: cae a la salida directa y avisa`, async () => {
+      const { ctx, destinos } = fakes(async () => {});
+      Object.assign(ctx, { createMediaStreamDestination: undefined });
+      const aviso = vi.fn();
+      await createOutput(ctx, parseAudioVariant(`?audio=${variante}`), aviso).ready;
+      expect(destinos).toEqual(["altavoz"]);
+      expect(aviso).toHaveBeenCalledTimes(1);
+    });
+  }
+});

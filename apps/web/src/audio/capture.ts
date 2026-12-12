@@ -46,8 +46,14 @@ export async function startCapture(
   }
 
   const ctx = new AudioContext();
-  await ctx.audioWorklet.addModule(workletUrl);
-  if (ctx.state === "suspended") await ctx.resume();
+  try {
+    await ctx.audioWorklet.addModule(workletUrl);
+    if (ctx.state === "suspended") await ctx.resume();
+  } catch (err) {
+    stream.getTracks().forEach((t) => t.stop()); // sin esto el micrófono queda abierto
+    void ctx.close();
+    throw err;
+  }
   const source = ctx.createMediaStreamSource(stream);
   const node = new AudioWorkletNode(ctx, "pcm-capture", { numberOfOutputs: 0 });
   const pending: Array<() => void> = [];

@@ -82,7 +82,16 @@ export function createOutput(ctx: AudioContext, variant: AudioVariant, onFallbac
     bus.connect(ctx.destination);
     tap();
   } else {
-    const dest = ctx.createMediaStreamDestination();
+    let dest: MediaStreamAudioDestinationNode | null = null;
+    try {
+      dest = ctx.createMediaStreamDestination();
+    } catch {
+      fallback();
+    }
+    if (dest) route(dest);
+  }
+
+  function route(dest: MediaStreamAudioDestinationNode): void {
     bus.connect(dest);
     tap();
     element = document.createElement("audio");

@@ -153,7 +153,7 @@ export class VoiceClient {
       socket.onerror = () => reject(new Error("No se pudo conectar con Paula."));
     });
     try {
-      this.capture = await startCapture(
+      const capture = await startCapture(
         (pcm) => {
           const escuchando =
             this.isPressed || this.draining > 0 || (this.isReady && this.micMode === "continua");
@@ -165,6 +165,9 @@ export class VoiceClient {
           ? () => (this.micMode === "continua" ? this.player.outputLevel() : null)
           : undefined,
       );
+      // la sesión pudo cerrarse mientras se abría el micrófono: releaseMic() ya pasó
+      if (socket.readyState === WebSocket.OPEN) this.capture = capture;
+      else capture.stop();
     } catch (err) {
       // sin micrófono la sesión no se cierra: se conversa por texto (CA-03.17)
       this.captureError = err instanceof Error ? err : new Error(String(err));
