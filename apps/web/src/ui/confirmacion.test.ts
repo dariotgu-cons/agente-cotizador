@@ -1,26 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { MAX_MENSAJES, TEXTO_CONFIRMAR, agregarMensaje, esRechazo, parseCotizacion, type MensajeVista } from "./model.js";
-import { renderMensajes, renderResumen } from "./render.js";
-
-describe("RN-03.24 conversación en texto", () => {
-  it("agrega cada transcripción una vez y descarta lo inválido", () => {
-    let m: MensajeVista[] = agregarMensaje([], { role: "user", text: "hola" });
-    m = agregarMensaje(m, { role: "paula", text: "¿Qué necesitas?" });
-    m = agregarMensaje(m, { role: "otro", text: "x" });
-    m = agregarMensaje(m, { role: "user", text: "  " });
-    expect(m).toEqual([
-      { role: "user", text: "hola" },
-      { role: "paula", text: "¿Qué necesitas?" },
-    ]);
-  });
-
-  it("conserva solo los últimos mensajes y escapa el texto", () => {
-    let m: MensajeVista[] = [];
-    for (let i = 0; i < MAX_MENSAJES + 3; i++) m = agregarMensaje(m, { role: "user", text: `<b>${i}</b>` });
-    expect(m).toHaveLength(MAX_MENSAJES);
-    expect(renderMensajes(m)).not.toContain("<b>");
-  });
-});
+import { TEXTO_CONFIRMAR, esRechazo, parseCotizacion } from "./model.js";
+import { renderResumen } from "./render.js";
 
 describe("RN-04.18 resumen de confirmación en pantalla", () => {
   it("muestra todas las líneas (producto, cantidad, total de línea) y el total", () => {

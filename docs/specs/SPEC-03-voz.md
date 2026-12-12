@@ -1,6 +1,6 @@
 # SPEC-03 Conversación por voz con Paula
 
-Estado: APROBADA (2026-12-10), actualizada 2026-12-12 (DEC-36 a DEC-40)
+Estado: APROBADA (2026-12-10), actualizada 2026-12-12 (DEC-36 a DEC-41)
 
 ## Objetivo
 Definir cómo habla, escucha y se comporta Paula en una sesión de voz en tiempo real desde la página web (Gemini Live). El armado de la cotización y sus tools se definen en SPEC-04.
@@ -39,12 +39,12 @@ Definir cómo habla, escucha y se comporta Paula en una sesión de voz en tiempo
 - **RN-03.18** Conexión perdida: reintento automático hasta 3 veces con reanudación; si falla, mensaje "Se perdió la conexión" y botón "Reintentar". El borrador no se pierde.
 - **RN-03.19** Toda la conversación (transcripción del cliente y de Paula, y llamadas a tools) se guarda en `mensajes` (SPEC-04).
 
-**Interacción en obra (DEC-36 a DEC-40)**
-- **RN-03.20** El micrófono empieza en modo "Conversación continua": micrófono abierto con detección de voz. Al apagar el interruptor "Conversación continua" se usa "presionar para hablar": el cliente mantiene presionado el botón mientras habla y, al soltarlo, Paula procesa el turno. La página recuerda la última elección en el dispositivo (DEC-40).
+**Interacción en obra (DEC-36 a DEC-41)**
+- **RN-03.20** El micrófono empieza en conversación continua: micrófono abierto con detección de voz. La casilla "Presionar para hablar", desmarcada por defecto, cambia a ese modo: el cliente mantiene presionado el botón mientras habla y, al soltarlo, Paula procesa el turno. No hay otro control de modo. La página recuerda la última elección en el dispositivo (DEC-40, DEC-41).
 - **RN-03.21** En conversación continua, Paula no responde ni se calla por ruido sin palabras reconocibles, como una máquina o un golpe. La sensibilidad de detección se ajusta con `umbral_voz` (DEC-36). Un ruido sin palabras tampoco apaga el aviso de silencio (RN-03.11) ni reinicia la cuenta de avisos.
 - **RN-03.22** Señales sonoras cortas y de volumen bajo para: inicio de escucha, fin de turno, error de conexión y fin de sesión. Si Paula tarda más de 1.5 s en responder, suena un tono de "procesando". Las señales nunca reemplazan el texto en pantalla (DEC-39).
 - **RN-03.23** Si una tool tarda más de `espera_tool_ms`, Paula dice una frase corta de espera, como "un momento, reviso el precio", una sola vez por turno (DEC-39).
-- **RN-03.24** El botón "Prefiero escribir" está disponible durante toda la conversación, también sin micrófono (denegado o con fallas), y abre un campo de texto dentro de la misma conversación. Lo escrito sigue el mismo flujo que la voz, y Paula responde en voz y en texto. Voz y texto se alternan sin reiniciar la sesión. Sin micrófono, el campo de texto aparece abierto y la sesión se conversa solo por texto (DEC-38).
+- **RN-03.24** El botón "Prefiero escribir" está disponible durante toda la conversación, también sin micrófono (denegado o con fallas), y abre un campo de texto dentro de la misma conversación. Lo escrito sigue el mismo flujo que la voz, y Paula responde en voz. La página no muestra la conversación ni su transcripción: muestra los materiales que se están cotizando (SPEC-04 RN-04.9); la transcripción se guarda en el servidor (RN-03.19). Voz y texto se alternan sin reiniciar la sesión. Sin micrófono, el campo de texto aparece abierto y la sesión se conversa solo por texto (DEC-38, DEC-41).
 - **RN-03.25** Paula entiende los términos regionales de los sinónimos de SPEC-01, incluidos los de El Salvador (por ejemplo "fierro" para varilla). Los términos se validan con el operador antes de la demo (DEC-39).
 
 ## Parámetros
@@ -66,7 +66,7 @@ Definir cómo habla, escucha y se comporta Paula en una sesión de voz en tiempo
 | Inactivo | Aviso de transcripción y botón grande "Hablar con Paula" |
 | Conectando | Botón con indicador de carga |
 | Escuchando | Animación de onda, texto "Te escucho" |
-| Paula habla | Animación distinta, transcripción de Paula en vivo |
+| Paula habla | Animación distinta, texto "Paula está hablando" |
 | Reconectando | Aviso discreto, sin perder la cotización en pantalla |
 | Terminada | Resumen y enlace a la cotización (SPEC-05) |
 
@@ -89,10 +89,10 @@ Definir cómo habla, escucha y se comporta Paula en una sesión de voz en tiempo
 - **CA-03.12** Dadas 10 conversaciones de prueba, entonces Paula siempre tutea y nunca usa "usted", "vos" ni formas de voseo.
 - **CA-03.13** Dado que Paula pide el correo, entonces aparece el campo en pantalla; un correo sin "@" se rechaza y uno válido queda guardado en el cliente.
 
-- **CA-03.14** Dada una sesión nueva sin elección previa en el dispositivo, entonces el micrófono está en "Conversación continua"; al apagarlo pasa a "presionar para hablar", solo escucha mientras el botón está presionado y la elección se recuerda al volver.
+- **CA-03.14** Dada una sesión nueva sin elección previa en el dispositivo, entonces la casilla "Presionar para hablar" está desmarcada y el micrófono está en conversación continua; al marcarla solo escucha mientras el botón está presionado y la elección se recuerda al volver.
 - **CA-03.15** Dado ruido de máquina sin palabras en conversación continua, entonces Paula no responde ni se interrumpe; dado que una tool tarda más de 1.5 s, entonces Paula dice una frase de espera y suena el tono de procesando.
-- **CA-03.16** Dado que el cliente pulsa "Prefiero escribir" a mitad de una conversación, entonces escribe un mensaje, Paula responde en voz y texto, y la sesión sigue sin reiniciarse.
-- **CA-03.17** Dado que el cliente toca "Hablar con Paula" y deniega el micrófono, entonces la sesión empieza, aparecen la ayuda para habilitarlo y el campo de texto, el cliente escribe y Paula responde en voz y texto.
+- **CA-03.16** Dado que el cliente pulsa "Prefiero escribir" a mitad de una conversación, entonces escribe un mensaje, Paula responde en voz, la cotización en pantalla se actualiza y la sesión sigue sin reiniciarse; la conversación no se muestra.
+- **CA-03.17** Dado que el cliente toca "Hablar con Paula" y deniega el micrófono, entonces la sesión empieza, aparecen la ayuda para habilitarlo y el campo de texto, el cliente escribe y Paula responde en voz.
 
 ## Fuera de alcance
 Video, cámara, análisis de imagen (DEC-01), otros idiomas, llamadas telefónicas, WhatsApp (DEC-02), elegir voz desde la página, recordar clientes entre sesiones.

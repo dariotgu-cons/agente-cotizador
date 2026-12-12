@@ -1,6 +1,6 @@
 # SPEC-04 Armado de la cotización y panel en vivo
 
-Estado: APROBADA (2026-12-11), actualizada 2026-12-11 (DEC-37, DEC-39)
+Estado: APROBADA (2026-12-11), actualizada 2026-12-12 (DEC-37, DEC-39, DEC-41)
 
 ## Objetivo
 Definir las tools con las que Paula arma la cotización, sus validaciones, y lo que el cliente ve en pantalla mientras habla: productos con imagen, líneas y totales en vivo.
@@ -32,9 +32,9 @@ Definir las tools con las que Paula arma la cotización, sus validaciones, y lo 
 | `limite_lineas` | ya hay `max_lineas` | Ver RN-04.5 |
 
 **Panel en vivo (mobile-first, DEC-22)**
-- **RN-04.9** En celular, la cotización vive en una hoja inferior que se expande al tocarla; en computadora, en una columna a la derecha.
+- **RN-04.9** La cotización es el contenido principal de la página: una sola columna (centrada en computadora), con las líneas siempre desplegadas. La conversación no se muestra (SPEC-03 RN-03.24, DEC-41).
 - **RN-04.10** Cada línea muestra: imagen miniatura (RN-01.12), nombre, cantidad y unidad, precio unitario, total de línea, etiqueta "-N% por volumen" si aplica y etiqueta "Sujeto a disponibilidad" si aplica.
-- **RN-04.11** Al pie: subtotal, IVA y total, siempre visibles aunque la hoja esté contraída (solo el total).
+- **RN-04.11** Subtotal e IVA van al pie de las líneas. El total está siempre visible en la barra inferior, junto a los botones, aunque se desplacen las líneas.
 - **RN-04.12** Cuando `buscar_productos` devuelve resultados, la página muestra hasta 3 tarjetas con imagen, nombre y precio unitario "+ IVA", para que el cliente vea lo que Paula menciona. Nunca muestran existencias (RN-06.12).
 - **RN-04.13** Al agregar o cambiar una línea, esa línea se resalta 2 s.
 - **RN-04.14** El panel es de solo lectura; todos los cambios se hacen hablando con Paula (DEC-28).
@@ -81,7 +81,7 @@ Definir las tools con las que Paula arma la cotización, sus validaciones, y lo 
 - **CA-04.5** Dado `finalizar_cotizacion` sin nombre de cliente, entonces se rechaza y Paula pide el nombre.
 - **CA-04.6** Dadas dos cotizaciones finalizadas seguidas, entonces sus folios son consecutivos y sus tokens distintos.
 - **CA-04.7** Dada una búsqueda con 4 resultados, entonces la pantalla muestra 3 tarjetas con imagen y sin existencias.
-- **CA-04.8** Dado un celular de 360 px, entonces la hoja contraída muestra el total y al tocarla se ven todas las líneas sin desplazamiento horizontal.
+- **CA-04.8** Dado un celular de 360 px, entonces las líneas se ven sin tocar nada y sin desplazamiento horizontal, y el total permanece visible al desplazarlas.
 - **CA-04.9** Dado cualquier cambio, entonces el total que dice Paula es igual al de la pantalla y al de la base.
 - **CA-04.10** Dada una línea marcada sujeta a disponibilidad, entonces la etiqueta aparece en el panel en vivo.
 - **CA-04.11** Dado que Paula intenta pasar un precio en la llamada a una tool, entonces el servidor lo ignora y usa el del catálogo.

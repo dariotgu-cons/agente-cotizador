@@ -2,50 +2,38 @@
 <html lang="es">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content" />
     <title>Paula · Materiales Horizonte</title>
     <link rel="stylesheet" href="/src/styles.css" />
   </head>
   <body>
     <div class="app">
-      <main class="principal">
-        <header class="cabecera">
-          <h1>Paula</h1>
-          <p class="marca">Materiales Horizonte</p>
-        </header>
+      <header class="cabecera">
+        <div id="orbe" class="orbe" data-estado="inicio" aria-hidden="true"></div>
+        <div>
+          <h1>Paula <span class="marca">Materiales Horizonte</span></h1>
+          <p id="estado" class="estado" role="status">Listo para empezar</p>
+        </div>
+      </header>
 
-        <section class="voz" aria-live="polite">
-          <div id="orbe" class="orbe" data-estado="inicio" aria-hidden="true"></div>
-          <p id="estado" class="estado">Listo para empezar</p>
-          <p id="aviso" class="aviso">La conversación se transcribe para preparar tu cotización</p>
-          <p id="mensaje" class="mensaje" role="alert" hidden></p>
-          <div id="ayuda-mic" class="ayuda" hidden>
-            <p>No pudimos usar tu micrófono. Puedes escribirle a Paula, o habilitarlo en el navegador del celular:</p>
-            <ol>
-              <li>Toca el candado o el icono de ajustes junto a la dirección.</li>
-              <li>Entra a Permisos y permite el Micrófono.</li>
-              <li>Recarga la página y toca de nuevo "Hablar con Paula".</li>
-            </ol>
-          </div>
-          <button id="btn-hablar" class="btn btn--primario" type="button">Hablar con Paula</button>
-          <button id="btn-ptt" class="btn btn--primario ptt" type="button" aria-pressed="false" hidden>Presionar para hablar</button>
-          <label id="modo" class="modo">
-            <input id="chk-continua" type="checkbox" role="switch" />
-            <span>Conversación continua</span>
-          </label>
-          <button id="btn-escribir" class="btn btn--secundario" type="button" aria-expanded="false" aria-controls="form-texto" hidden>Prefiero escribir</button>
-          <button id="btn-reintentar" class="btn btn--primario" type="button" hidden>Reintentar</button>
-          <button id="btn-terminar" class="btn btn--secundario" type="button" hidden>Terminar</button>
-          <a id="btn-ver" class="btn btn--primario" href="#" hidden>Ver mi cotización</a>
+      <main class="contenido">
+        <p id="aviso" class="aviso">La conversación se transcribe para preparar tu cotización</p>
+        <p id="mensaje" class="mensaje" role="alert" hidden></p>
+        <div id="ayuda-mic" class="ayuda" hidden>
+          <p>No pudimos usar tu micrófono. Puedes escribirle a Paula, o habilitarlo en el navegador del celular:</p>
+          <ol>
+            <li>Toca el candado o el icono de ajustes junto a la dirección.</li>
+            <li>Entra a Permisos y permite el Micrófono.</li>
+            <li>Recarga la página y toca de nuevo "Hablar con Paula".</li>
+          </ol>
+        </div>
+
+        <section class="cotizacion" aria-labelledby="titulo-cotizacion">
+          <h2 id="titulo-cotizacion">Tu cotización</h2>
+          <p id="vacia" class="vacia">Aún no hay productos. Dile a Paula qué necesitas.</p>
+          <ul id="lineas" class="lineas" aria-live="polite"></ul>
+          <dl id="desglose" class="desglose"></dl>
         </section>
-
-        <ul id="mensajes" class="mensajes" aria-label="Conversación" aria-live="polite"></ul>
-
-        <form id="form-texto" class="escribir" novalidate hidden>
-          <label for="texto">Escribe tu mensaje a Paula</label>
-          <input id="texto" class="campo" type="text" maxlength="2000" autocomplete="off" enterkeyhint="send" />
-          <button class="btn btn--primario" type="submit">Enviar</button>
-        </form>
 
         <section id="confirmacion" class="confirmacion" aria-label="Confirma tu cotización" hidden>
           <ul id="resumen" class="resumen"></ul>
@@ -62,18 +50,25 @@
         <ul id="tarjetas" class="tarjetas" aria-label="Productos sugeridos"></ul>
       </main>
 
-      <aside id="hoja" class="hoja" aria-label="Tu cotización">
-        <button id="hoja-toggle" class="hoja__cabeza" type="button" aria-expanded="false" aria-controls="hoja-cuerpo">
-          <span class="hoja__asa" aria-hidden="true"></span>
-          <span class="hoja__titulo">Tu cotización</span>
-          <span class="hoja__total"><small>Total</small> <strong id="total">$0.00</strong></span>
-        </button>
-        <div id="hoja-cuerpo" class="hoja__cuerpo">
-          <p id="vacia" class="vacia">Aún no hay productos. Dile a Paula qué necesitas.</p>
-          <ul id="lineas" class="lineas"></ul>
-          <dl id="desglose" class="desglose"></dl>
+      <footer class="barra">
+        <p class="total"><span>Total</span> <strong id="total">$0.00</strong></p>
+        <form id="form-texto" class="escribir" novalidate hidden>
+          <input id="texto" class="campo" type="text" maxlength="2000" autocomplete="off" enterkeyhint="send" aria-label="Escribe tu mensaje a Paula" placeholder="Escribe tu mensaje" />
+          <button class="btn btn--primario" type="submit">Enviar</button>
+        </form>
+        <button id="btn-hablar" class="btn btn--primario" type="button">Hablar con Paula</button>
+        <button id="btn-ptt" class="btn btn--primario ptt" type="button" aria-pressed="false" hidden>Presionar para hablar</button>
+        <button id="btn-reintentar" class="btn btn--primario" type="button" hidden>Reintentar</button>
+        <a id="btn-ver" class="btn btn--primario" href="#" hidden>Ver mi cotización</a>
+        <div class="barra__acciones">
+          <button id="btn-escribir" class="btn btn--secundario" type="button" aria-expanded="false" aria-controls="form-texto" hidden>Prefiero escribir</button>
+          <button id="btn-terminar" class="btn btn--secundario" type="button" hidden>Terminar</button>
         </div>
-      </aside>
+        <label id="modo" class="modo">
+          <input id="chk-presionar" type="checkbox" />
+          <span>Presionar para hablar</span>
+        </label>
+      </footer>
     </div>
     <script type="module" src="/src/main.ts"></script>
   </body>

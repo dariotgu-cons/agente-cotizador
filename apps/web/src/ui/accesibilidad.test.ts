@@ -64,14 +64,14 @@ describe("CA-04.15 contraste 4.5:1", () => {
 describe("CA-04.15 botones de al menos 48 px", () => {
   const alto = (selector: string) => Number.parseInt(reglas.find((r) => r.selector === selector)?.props.get("min-height") ?? "0", 10);
 
-  it.each([".btn", ".ptt", ".modo", ".hoja__cabeza", ".campo"])("%s", (s) => {
+  it.each([".btn", ".ptt", ".modo", ".campo"])("%s", (s) => {
     expect(alto(s)).toBeGreaterThanOrEqual(48);
   });
 
   it("todo botón o campo de la página usa una de esas clases", () => {
     const controles = [...html.matchAll(/<(button|a|input)\b[^>]*>/g)].map((m) => m[0]).filter((t) => !t.includes('type="checkbox"'));
     expect(controles.length).toBeGreaterThan(5);
-    for (const t of controles) expect(t).toMatch(/class="[^"]*\b(btn|hoja__cabeza|campo)\b/);
+    for (const t of controles) expect(t).toMatch(/class="[^"]*\b(btn|campo)\b/);
   });
 
   it("existen los botones de RN-03.24 y RN-04.18", () => {

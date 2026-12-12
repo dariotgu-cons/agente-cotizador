@@ -1,5 +1,7 @@
 // Modelo de vista puro (sin DOM): estados, eventos del servidor y formato. SPEC-03 RN-03.4/RN-03.15; SPEC-04 RN-04.10 a RN-04.13.
 
+import type { MicMode } from "../audio/mic-mode.js";
+
 export type UiState = "inicio" | "conectando" | "escuchando" | "hablando" | "error" | "fin";
 
 export interface LineaVista {
@@ -113,23 +115,11 @@ export const ESTADO_TEXTO: Record<UiState, string> = {
   fin: "Conversación terminada",
 };
 
+/** Casilla "Presionar para hablar": desmarcada es conversación continua (RN-03.20, DEC-41). */
+export const modoDesdeCasilla = (marcada: boolean): MicMode => (marcada ? "presionar" : "continua");
+
 export const TEXTO_PRESIONAR = "Mantén presionado para hablar"; // RN-03.20
 export const TEXTO_SOLO_TEXTO = "Escríbele a Paula"; // RN-03.17, RN-03.24
-
-export interface MensajeVista {
-  role: "user" | "paula";
-  text: string;
-}
-
-export const MAX_MENSAJES = 6;
-
-/** Conversación en texto (RN-03.24). Solo se alimenta con los `transcript` del servidor: lo escrito no se pinta dos veces. */
-export function agregarMensaje(mensajes: MensajeVista[], evento: unknown): MensajeVista[] {
-  const e = rec(evento);
-  const text = str(e.text).trim();
-  if ((e.role !== "user" && e.role !== "paula") || !text) return mensajes;
-  return [...mensajes, { role: e.role, text } as MensajeVista].slice(-MAX_MENSAJES);
-}
 
 /** Lo que envía el botón "Confirmar cotización" por el contrato de texto (RN-04.18a). */
 export const TEXTO_CONFIRMAR = "Sí, confirmo la cotización.";
