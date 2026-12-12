@@ -12,9 +12,9 @@ describe("prompt de Paula", () => {
   });
 });
 
-describe("alias regionales (RN-01.13)", () => {
+describe("alias regionales (RN-01.6)", () => {
   it("el prompt manda usar el término del cliente, aclarar el oficial y no inventar equivalencias", () => {
-    for (const t of ["coincidio_alias", "término del cliente", "nombre oficial", "No inventes equivalencias"]) {
+    for (const t of ["coincidio_sinonimo", "término del cliente", "nombre oficial", "No inventes equivalencias"]) {
       expect(prompt).toContain(t);
     }
   });

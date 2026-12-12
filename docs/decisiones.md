@@ -36,4 +36,4 @@
 | DEC-32 | 2026-12-11 | Node 26 LTS en lugar de 24 (ajusta DEC-03) | LTS vigente en diciembre de 2026; Node 26.15 instalado |
 | DEC-33 | 2026-12-11 | Con cantidades decimales, el bruto de cada línea se redondea a centavos mitad arriba (complementa RN-02.5) | Mantener todos los montos en centavos exactos |
 | DEC-34 | 2026-12-11 | En productos con permite_decimal, `multiplo` solo se valida si es mayor que 1; con multiplo 1 se acepta cualquier cantidad de hasta 3 decimales | Permitir 2.5 m³ sin que lo rechace la regla literal de multiplo_invalido |
-| DEC-33 | 2026-12-11 | Alias regionales por producto (`alias`, lista de nombres alternativos por país), buscables como el nombre y devueltos como `coincidio_alias`; se editan en el panel (FASE-3) | La demo se adapta al país donde se implemente ("grava", "piedrín", "ripio" son lo mismo) |
+| DEC-35 | 2026-12-11 | Vocabulario regional (grava, piedrín, ripio…) va en `sinonimos` (RN-01.6), sin columna aparte; la búsqueda devuelve `coincidio_sinonimo` y ignora palabras vacías en consultas de varias palabras | La demo se adapta al país donde se implemente; Paula aclara el nombre oficial sin inventar equivalencias |

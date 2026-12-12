@@ -23,7 +23,6 @@ export const productos = pgTable("productos", {
   multiplo: qty("multiplo").notNull().default("1"),
   permiteDecimal: boolean("permite_decimal").notNull().default(false),
   sinonimos: text("sinonimos").array().notNull().default([]),
-  alias: text("alias").array().notNull().default([]),
   activo: boolean("activo").notNull().default(true),
   imagenUrl: text("imagen_url"),
   existencia: qty("existencia").notNull().default("0"),

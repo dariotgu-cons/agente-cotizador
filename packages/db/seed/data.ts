@@ -43,7 +43,6 @@ const filaSchema = z.object({
   multiplo: decimal,
   permite_decimal: bool,
   sinonimos: z.string().transform((v) => (v ? v.split("|") : [])),
-  alias: z.string().transform((v) => (v ? v.split("|") : [])),
   existencia: decimal,
   existencia_minima: decimal,
   imagen_url: z.string().min(1),

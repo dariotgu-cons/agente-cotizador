@@ -13,8 +13,6 @@ export interface ProductoCatalogo {
   multiplo: string;
   permite_decimal: boolean;
   sinonimos: string[];
-  /** Nombres regionales alternativos (RN-01.13). */
-  alias: string[];
   activo: boolean;
   imagen_url: string | null;
   existencia: string;
@@ -56,9 +54,17 @@ export function normalizar(s: string): string {
   return s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/\s+/g, " ").trim();
 }
 
+/** Palabras vacías que no sirven para buscar (consultas habladas de varias palabras). */
+const VACIAS = new Set(["para", "de", "del", "la", "el", "los", "las", "un", "una", "por", "con", "y", "o", "necesito", "quiero", "cotizar"]);
+
+function tokensSignificativos(q: string): string[] {
+  const t = q.split(" ").filter((x) => x && !VACIAS.has(x));
+  return t.length > 0 ? t : q.split(" "); // si todo era vacío, usa la consulta tal cual
+}
+
 function puntuar(p: ProductoCatalogo, q: string, tokens: string[]): number {
   const nombre = normalizar(p.nombre);
-  const sin = [...p.sinonimos, ...p.alias].map(normalizar);
+  const sin = p.sinonimos.map(normalizar);
   const cat = normalizar(p.categoria);
   if (sin.includes(q)) return 100;
   if (nombre.startsWith(q)) return 90;
@@ -69,10 +75,27 @@ function puntuar(p: ProductoCatalogo, q: string, tokens: string[]): number {
   return tokens.every((t) => todo.includes(t)) ? 30 : 0;
 }
 
-/** Alias (texto original) que coincide con la consulta, solo si el nombre no la contiene ya (RN-01.13). */
-function coincidenciaAlias(p: ProductoCatalogo, q: string): string | undefined {
-  if (normalizar(p.nombre).includes(q)) return undefined;
-  return p.alias.find((a) => normalizar(a) === q) ?? p.alias.find((a) => normalizar(a).includes(q));
+/** Respaldo: ningún producto contiene todos los términos; puntúa por cuántos coinciden (un sinónimo exacto pesa 3). */
+function puntuarParcial(p: ProductoCatalogo, tokens: string[]): number {
+  if (tokens.length < 2) return 0;
+  const nombre = normalizar(p.nombre);
+  const sin = p.sinonimos.map(normalizar);
+  const todo = [nombre, normalizar(p.categoria), ...sin].join(" | ");
+  let pts = 0;
+  for (const t of tokens) pts += sin.includes(t) ? 3 : todo.includes(t) ? 1 : 0;
+  return pts;
+}
+
+/** Sinónimo (texto original) que coincidió con la consulta, solo si el nombre oficial no la contiene (RN-01.6, DEC-35). */
+function coincidenciaSinonimo(p: ProductoCatalogo, q: string, tokens: string[]): string | undefined {
+  const nombre = normalizar(p.nombre);
+  if (nombre.includes(q)) return undefined;
+  const pares = p.sinonimos.map((x) => ({ x, n: normalizar(x) }));
+  const hit =
+    pares.find((e) => e.n === q) ??
+    pares.find((e) => e.n.includes(q)) ??
+    pares.find((e) => tokens.includes(e.n) && !nombre.includes(e.n));
+  return hit?.x;
 }
 
 export interface ResultadoProducto {
@@ -87,8 +110,8 @@ export interface ResultadoProducto {
   permite_decimal: boolean;
   imagen_url: string | null;
   estado_inventario: EstadoInventario;
-  /** Alias regional que coincidio con la consulta (RN-01.13). */
-  coincidio_alias?: string;
+  /** Sinónimo regional que coincidió con la consulta (RN-01.6). */
+  coincidio_sinonimo?: string;
 }
 
 export interface BuscarProductosOutput {
@@ -100,18 +123,19 @@ export async function buscarProductos(deps: BuscarProductosDeps, raw: unknown): 
   const { consulta, categoria } = buscarProductosInput.parse(raw);
   const activos = (await deps.productos.listarActivos()).filter((p) => p.activo); // RN-01.2
   const categorias = [...new Set(activos.map((p) => p.categoria))].sort((a, b) => a.localeCompare(b, "es"));
-  const q = normalizar(consulta);
-  const tokens = q.split(" ");
+  const q0 = normalizar(consulta);
+  const tokens = tokensSignificativos(q0);
+  const q = tokens.join(" "); // consulta sin palabras vacías
   const cat = categoria ? normalizar(categoria) : null;
 
-  const resultados = activos
-    .filter((p) => cat === null || normalizar(p.categoria) === cat)
-    .map((p) => ({ p, score: puntuar(p, q, tokens) }))
-    .filter((x) => x.score > 0)
+  const candidatos = activos.filter((p) => cat === null || normalizar(p.categoria) === cat);
+  let puntuados = candidatos.map((p) => ({ p, score: puntuar(p, q, tokens) })).filter((x) => x.score > 0);
+  if (puntuados.length === 0) puntuados = candidatos.map((p) => ({ p, score: puntuarParcial(p, tokens) })).filter((x) => x.score > 0);
+  const resultados = puntuados
     .sort((a, b) => b.score - a.score || a.p.sku.localeCompare(b.p.sku))
     .slice(0, deps.maxResultados)
     .map(({ p }): ResultadoProducto => {
-      const alias = coincidenciaAlias(p, q);
+      const sinonimo = coincidenciaSinonimo(p, q, tokens);
       return {
       sku: p.sku,
       nombre: p.nombre,
@@ -124,7 +148,7 @@ export async function buscarProductos(deps: BuscarProductosDeps, raw: unknown): 
       permite_decimal: p.permite_decimal,
       imagen_url: p.imagen_url,
       estado_inventario: estadoInventario(p.existencia, p.existencia_minima), // RN-06.12: sin existencia
-      ...(alias ? { coincidio_alias: alias } : {}),
+      ...(sinonimo ? { coincidio_sinonimo: sinonimo } : {}),
       };
     });
 

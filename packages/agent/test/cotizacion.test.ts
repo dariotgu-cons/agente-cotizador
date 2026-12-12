@@ -16,7 +16,7 @@ function catalogoSeed(): ProductoCatalogo[] {
   return loadCatalogo().map((p) => ({
     sku: p.sku, nombre: p.nombre, descripcion: p.descripcion, categoria: p.categoria, unidad: p.unidad,
     precio_base: p.precio_base, cantidad_minima: p.cantidad_minima, multiplo: p.multiplo,
-    permite_decimal: p.permite_decimal, sinonimos: p.sinonimos, alias: p.alias, activo: true,
+    permite_decimal: p.permite_decimal, sinonimos: p.sinonimos, activo: true,
     imagen_url: p.imagen_url, existencia: p.existencia, existencia_minima: p.existencia_minima,
   }));
 }

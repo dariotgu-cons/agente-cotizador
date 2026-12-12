@@ -6,7 +6,7 @@ function catalogo(): ProductoCatalogo[] {
   return loadCatalogo().map((p) => ({
     sku: p.sku, nombre: p.nombre, descripcion: p.descripcion, categoria: p.categoria, unidad: p.unidad,
     precio_base: p.precio_base, cantidad_minima: p.cantidad_minima, multiplo: p.multiplo,
-    permite_decimal: p.permite_decimal, sinonimos: p.sinonimos, alias: p.alias, activo: true,
+    permite_decimal: p.permite_decimal, sinonimos: p.sinonimos, activo: true,
     imagen_url: p.imagen_url, existencia: p.existencia, existencia_minima: p.existencia_minima,
   }));
 }
@@ -64,28 +64,42 @@ describe("buscar_productos", () => {
     const txt = JSON.stringify(await setup().buscar("cemento"));
     expect(txt).not.toContain("existencia");
   });
-  it("RN-01.13 alias regional: grava -> BLO-005 con coincidio_alias, con y sin acentos", async () => {
-    const s = setup((d) => { const p = d.find((x) => x.sku === "BLO-005")!; p.sinonimos = []; });
+  it("RN-01.6 sinónimo regional: grava -> BLO-005 con coincidio_sinonimo, con y sin acentos", async () => {
+    const s = setup((d) => { const p = d.find((x) => x.sku === "BLO-005")!; p.sinonimos = ["grava", "piedrín"]; });
     const r = await s.buscar("Grava");
     expect(r.resultados[0]!.sku).toBe("BLO-005");
     expect(r.resultados[0]!.nombre).toBe("Piedra triturada 3/4");
-    expect(r.resultados[0]!.coincidio_alias).toBe("grava");
+    expect(r.resultados[0]!.coincidio_sinonimo).toBe("grava");
     const a = await s.buscar("PIEDRÍN"), b = await s.buscar("piedrin");
     expect(a.resultados[0]!.sku).toBe("BLO-005");
     expect(a).toEqual(b);
-    expect(a.resultados[0]!.coincidio_alias).toBe("piedrín");
+    expect(a.resultados[0]!.coincidio_sinonimo).toBe("piedrín");
   });
-  it("RN-01.13 sin alias coincidente no hay coincidio_alias; no filtra existencia", async () => {
+  it("RN-01.6 sin sinónimo coincidente no hay coincidio_sinonimo; no filtra existencia", async () => {
     const r = await setup().buscar("cemento gris");
     expect(r.resultados[0]!.sku).toBe("CEM-001");
     expect(JSON.stringify(r)).not.toContain("existencia");
-    const g = await setup((d) => { d.find((x) => x.sku === "BLO-005")!.sinonimos = []; }).buscar("ripio");
+    const g = await setup((d) => { d.find((x) => x.sku === "BLO-005")!.sinonimos = ["grava", "piedrín", "ripio"]; }).buscar("ripio");
     expect(JSON.stringify(g)).not.toContain("existencia");
-    expect(JSON.stringify(g)).toContain("coincidio_alias");
+    expect(JSON.stringify(g)).toContain("coincidio_sinonimo");
   });
-  it("RN-01.13 el precio del resultado sigue siendo precio_base del catálogo", async () => {
-    const r = await setup((d) => { d.find((x) => x.sku === "BLO-005")!.sinonimos = []; }).buscar("grava");
+  it("RN-01.6 el precio del resultado sigue siendo precio_base del catálogo", async () => {
+    const r = await setup((d) => { d.find((x) => x.sku === "BLO-005")!.sinonimos = ["grava", "piedrín", "ripio"]; }).buscar("grava");
     expect(r.resultados[0]!.precio_unitario).toBe("26.50");
+  });
+  it("consulta de varias palabras ignora palabras vacías: grava para concreto -> BLO-005 primero", async () => {
+    const s = setup();
+    const r = await s.buscar("grava para concreto");
+    expect(r.resultados[0]!.sku).toBe("BLO-005");
+    expect(r.resultados[0]!.coincidio_sinonimo).toBe("grava");
+    expect((await s.buscar("necesito cemento gris para la obra")).resultados[0]!.sku).toBe("CEM-001");
+    expect((await s.buscar("quiero cotizar el cemento")).resultados[0]!.sku).toBe("CEM-001");
+  });
+  it("una consulta solo de palabras vacías no devuelve vacío por eso", async () => {
+    expect((await setup().buscar("de")).resultados.length).toBeGreaterThan(0);
+  });
+  it("sin tokens significativos coincidentes sigue vacío", async () => {
+    expect((await setup().buscar("xyzzy para la")).resultados).toEqual([]);
   });
   it("filtra por categoría y valida entrada con Zod", async () => {
     const s = setup();

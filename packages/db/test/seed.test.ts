@@ -12,9 +12,9 @@ describe("seed T-1.2", () => {
     expect(cat.every((p) => p.sinonimos.length > 0)).toBe(true);
   });
 
-  it("RN-01.13: todos los productos tienen alias regionales", () => {
-    expect(cat.every((p) => p.alias.length > 0)).toBe(true);
-    expect(cat.find((p) => p.sku === "BLO-005")!.alias).toContain("grava");
+  it("RN-01.6: sinónimos regionales en el seed", () => {
+    expect(cat.every((p) => p.sinonimos.length >= 3)).toBe(true);
+    expect(cat.find((p) => p.sku === "BLO-005")!.sinonimos).toContain("grava");
   });
 
   it("existencias: 25 disponibles, 3 bajo, 2 agotados (SPEC-06)", () => {

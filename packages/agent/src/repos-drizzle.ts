@@ -24,7 +24,6 @@ export function createCatalogoRepo(db: Db): CatalogoRepo {
         multiplo: p.multiplo,
         permite_decimal: p.permiteDecimal,
         sinonimos: p.sinonimos,
-        alias: p.alias,
         activo: p.activo,
         imagen_url: p.imagenUrl,
         existencia: p.existencia,
