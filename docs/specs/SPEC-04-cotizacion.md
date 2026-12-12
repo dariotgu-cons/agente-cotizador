@@ -1,6 +1,6 @@
 # SPEC-04 Armado de la cotización y panel en vivo
 
-Estado: APROBADA (2026-12-11)
+Estado: APROBADA (2026-12-11), actualizada 2026-12-11 (DEC-38, DEC-40)
 
 ## Objetivo
 Definir las tools con las que Paula arma la cotización, sus validaciones, y lo que el cliente ve en pantalla mientras habla: productos con imagen, líneas y totales en vivo.
@@ -17,6 +17,9 @@ Definir las tools con las que Paula arma la cotización, sus validaciones, y lo 
 - **RN-04.8** Un borrador sin finalizar al cerrar la sesión queda en estado `borrador` y no aparece en la lista del panel (RN-07.12).
 - **RN-04.16** Paula pregunta la cantidad solo cuando el producto está definido: el cliente nombró algo que coincide con un único producto, o eligió uno de los sugeridos. Si la petición es genérica ("cemento", "pintura") y hay varias coincidencias, Paula menciona hasta 3 opciones y pregunta cuál necesita, sin preguntar cantidad. La pregunta de cantidad usa la unidad del producto (sacos, metros, galones) (DEC-27, RN-01.9).
 - **RN-04.17** Si el cliente ya dio producto exacto y cantidad en la misma frase ("20 sacos de cemento gris"), Paula pasa directo a confirmar (RN-04.2).
+
+- **RN-04.18** Antes de `finalizar_cotizacion`, Paula lee las líneas (producto, cantidad y total de línea) y el total con IVA incluido, y pregunta "¿la confirmamos?". Si hay más de 3 líneas, lee las 3 primeras y después el total. La pantalla muestra el mismo resumen con el botón "Confirmar cotización" (DEC-38).
+- **RN-04.18a** La cotización solo se finaliza con un "sí" del cliente o con el botón "Confirmar cotización". Si el cliente dice "no" o "cambiar", vuelve a la edición y no se finaliza.
 
 **Validaciones de `agregar_item` y `actualizar_item`** (el servidor responde un código; Paula lo explica en una frase)
 | Código | Cuándo | Qué dice Paula |
@@ -36,6 +39,9 @@ Definir las tools con las que Paula arma la cotización, sus validaciones, y lo 
 - **RN-04.13** Al agregar o cambiar una línea, esa línea se resalta 2 s.
 - **RN-04.14** El panel es de solo lectura; todos los cambios se hacen hablando con Paula (DEC-28).
 - **RN-04.15** Los eventos al navegador salen del servidor, nunca del modelo: `productos_sugeridos`, `cotizacion_actualizada`, `pedir_correo`, `cotizacion_finalizada`.
+
+**Accesibilidad en obra (DEC-40)**
+- **RN-04.19** Los botones de acción miden al menos 48 px de alto. Todos los textos y botones tienen contraste mínimo 4.5:1 (WCAG AA), para leer con sol directo en el celular.
 
 ## Contratos de tools
 | Tool | Entrada | Salida principal |
@@ -64,7 +70,8 @@ Definir las tools con las que Paula arma la cotización, sus validaciones, y lo 
 3. Cliente: "El gris". Paula: "Está a 9.75 más IVA. ¿Cuántos sacos?" → "20" → confirma → `agregar_item`.
 4. La línea aparece resaltada; Paula dice el total. Repite con la varilla.
 5. Cliente: "Eso es todo". Paula pide nombre (`registrar_cliente`), ofrece empresa y correo (`pedir_correo`).
-6. `finalizar_cotizacion` → Paula lee folio y total → botón "Ver mi cotización".
+6. Paula lee las líneas y el total, y pregunta "¿la confirmamos?" (RN-04.18). El cliente dice "sí" o toca "Confirmar cotización".
+7. `finalizar_cotizacion` → Paula lee folio y total → botón "Ver mi cotización".
 
 ## Criterios de aceptación
 - **CA-04.1** Dado el flujo principal con los datos del Ejemplo A de SPEC-02, entonces la cotización finalizada tiene total 430.02 y folio con formato `COT-2026-NNNN`.
@@ -80,6 +87,9 @@ Definir las tools con las que Paula arma la cotización, sus validaciones, y lo 
 - **CA-04.11** Dado que Paula intenta pasar un precio en la llamada a una tool, entonces el servidor lo ignora y usa el del catálogo.
 - **CA-04.12** Dada la petición "necesito pintura" con 4 coincidencias, entonces Paula menciona hasta 3 opciones y no pregunta cantidad hasta que el cliente elige una.
 - **CA-04.13** Dada la petición "20 sacos de cemento gris" con una sola coincidencia, entonces Paula confirma directo sin preguntar cuál ni cuántos.
+
+- **CA-04.14** Dada una cotización de 4 líneas, cuando Paula pregunta por la confirmación, entonces lee 3 líneas y el total; dado "no", entonces `finalizar_cotizacion` no se llama.
+- **CA-04.15** Dado un celular de 360 px, entonces los botones de acción miden al menos 48 px de alto y el contraste de todos los textos es de 4.5:1 o más, verificado con una herramienta automática de contraste.
 
 ## Fuera de alcance
 Editar la cotización tocando la pantalla, varias cotizaciones por conversación, enviar la cotización por correo automáticamente, firma o aceptación del cliente en línea.

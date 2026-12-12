@@ -37,3 +37,7 @@
 | DEC-33 | 2026-12-11 | Con cantidades decimales, el bruto de cada línea se redondea a centavos mitad arriba (complementa RN-02.5) | Mantener todos los montos en centavos exactos |
 | DEC-34 | 2026-12-11 | En productos con permite_decimal, `multiplo` solo se valida si es mayor que 1; con multiplo 1 se acepta cualquier cantidad de hasta 3 decimales | Permitir 2.5 m³ sin que lo rechace la regla literal de multiplo_invalido |
 | DEC-35 | 2026-12-11 | Vocabulario regional (grava, piedrín, ripio…) va en `sinonimos` (RN-01.6), sin columna aparte; la búsqueda devuelve `coincidio_sinonimo` y ignora palabras vacías en consultas de varias palabras | La demo se adapta al país donde se implemente; Paula aclara el nombre oficial sin inventar equivalencias |
+| DEC-37 | 2026-12-11 | Micrófono en "presionar para hablar" por defecto, con "Conversación continua" opcional | El ruido de obra causa turnos falsos con micrófono abierto (SPEC-03 RN-03.20, RN-03.21) |
+| DEC-38 | 2026-12-11 | Paula confirma la cotización en voz y en pantalla antes de finalizarla | Evitar cotizaciones con líneas equivocadas (SPEC-04 RN-04.18) |
+| DEC-39 | 2026-12-11 | Botón "Prefiero escribir" como respaldo de la voz | Ruido, fallas de micrófono o preferencia del cliente (SPEC-03 RN-03.24) |
+| DEC-40 | 2026-12-11 | Propuesto por Claude, pendiente de revisión de Dario: tonos de estado, frase de espera, vocabulario regional, botones de 48 px y contraste 4.5:1 | Buenas prácticas de diseño de voz para usuarios de construcción (SPEC-03 RN-03.22, RN-03.23, RN-03.25; SPEC-04 RN-04.19) |
