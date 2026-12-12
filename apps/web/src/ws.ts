@@ -1,5 +1,4 @@
 import { startCapture, type Capture } from "./audio/capture.js";
-import { DEFAULT_MIC_MODE, loadMicMode, parseMicMode, saveMicMode, type MicMode } from "./audio/mic-mode.js";
 import { Player } from "./audio/player.js";
 import { TONE_TAIL_MS, Tones } from "./audio/tones.js";
 import { parseAudioVariant, setAudioSession, showVariantLabel } from "./audio/variant.js";
@@ -36,8 +35,8 @@ export function base64ToBytes(b64: string): ArrayBuffer {
 /**
  * Cliente de voz (protocolo T-2.1): mensajes JSON de texto; audio en base64
  * (subida PCM 16 kHz, bajada PCM 24 kHz). `{type:"interrupted"}` corta la reproduccion (CA-03.2).
- * En modo "presionar" solo se envía audio con el botón presionado y al soltarlo se manda
- * `{type:"audio_end"}` (RN-03.20). En "continua" el cliente nunca corta a Paula por su cuenta (RN-03.21).
+ * El micrófono está activo desde el inicio; silenciarlo deja de enviar audio y manda `{type:"mic"}` (RN-03.20).
+ * El cliente nunca corta a Paula por su cuenta (RN-03.21).
  */
 export class VoiceClient {
   private socket: WebSocket | null = null;
@@ -50,12 +49,9 @@ export class VoiceClient {
     () => this.player.destination,
   );
 
-  private choice: MicMode | null = loadMicMode();
-  private micMode: MicMode = this.choice ?? DEFAULT_MIC_MODE;
   private captureError: Error | null = null;
   private isReady = false;
-  private isPressed = false;
-  private draining = 0; // soltado, pero aún saliendo el último fragmento
+  private isMuted = false;
   private stopped = false;
   private processingTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -75,10 +71,6 @@ export class VoiceClient {
     showVariantLabel(this.variantName);
   }
 
-  get mode(): MicMode {
-    return this.micMode;
-  }
-
   get ready(): boolean {
     return this.isReady;
   }
@@ -88,45 +80,22 @@ export class VoiceClient {
     return this.captureError;
   }
 
-  get pressed(): boolean {
-    return this.isPressed;
+  get muted(): boolean {
+    return this.isMuted;
   }
 
-  /** Cambia el modo de micrófono y recuerda la elección (RN-03.20, CA-03.14). */
-  setMode(mode: MicMode): void {
-    this.choice = mode;
-    saveMicMode(mode);
-    if (mode === this.micMode) return;
-    this.micMode = mode;
-    this.isPressed = false;
-    if (!this.isReady) return;
-    if (mode === "continua") this.tones.play("inicio_escucha");
-    else this.send({ type: "audio_end" }); // cierra el turno abierto del micrófono continuo
+  /** Hay un micrófono abierto en una sesión lista: se puede silenciar. */
+  get canMute(): boolean {
+    return this.isReady && this.capture !== null;
   }
 
-  /** Botón "presionar para hablar" abajo. Corta a Paula si estaba hablando (RN-03.8). */
-  press(): boolean {
-    if (this.micMode !== "presionar" || !this.isReady || !this.capture || this.isPressed) return false;
-    this.isPressed = true;
-    this.clearProcessing();
-    this.player.interrupt();
-    this.tones.play("inicio_escucha");
-    return true;
-  }
-
-  /** Botón arriba: sale lo pendiente y luego `audio_end` para que Paula procese el turno. */
-  async release(): Promise<void> {
-    if (!this.isPressed) return;
-    this.isPressed = false;
-    this.tones.play("fin_turno");
-    this.armProcessing();
-    this.draining++;
-    try {
-      await this.capture?.flush();
-    } finally {
-      this.draining--;
-      this.send({ type: "audio_end" });
-    }
+  /** Silencia o reactiva el micrófono sin volver a pedir permiso (RN-03.20, CA-03.14). */
+  setMuted(muted: boolean): void {
+    if (!this.canMute || muted === this.isMuted) return;
+    this.isMuted = muted;
+    this.capture!.setEnabled(!muted);
+    this.send({ type: "mic", activo: !muted });
+    this.tones.play(muted ? "fin_turno" : "inicio_escucha"); // RN-03.22
   }
 
   async start(): Promise<void> {
@@ -155,15 +124,10 @@ export class VoiceClient {
     try {
       const capture = await startCapture(
         (pcm) => {
-          const escuchando =
-            this.isPressed || this.draining > 0 || (this.isReady && this.micMode === "continua");
-          if (escuchando) this.send({ type: "audio", data: bytesToBase64(pcm) });
+          if (this.isReady && !this.isMuted) this.send({ type: "audio", data: bytesToBase64(pcm) });
         },
         undefined,
-        // con el botón presionado no hay nada que filtrar
-        this.variant.compuerta
-          ? () => (this.micMode === "continua" ? this.player.outputLevel() : null)
-          : undefined,
+        this.variant.compuerta ? () => this.player.outputLevel() : undefined,
       );
       // la sesión pudo cerrarse mientras se abría el micrófono: releaseMic() ya pasó
       if (socket.readyState === WebSocket.OPEN) this.capture = capture;
@@ -185,17 +149,14 @@ export class VoiceClient {
     if (event.type === "interrupted") this.player.interrupt();
     else if (event.type === "audio" && typeof event.data === "string") {
       this.clearProcessing();
-      // mientras el cliente mantiene el botón, el resto del audio anterior de Paula se descarta
-      if (this.isPressed) return;
       this.player.enqueue(base64ToBytes(event.data));
     } else if (event.type === "ready") {
       this.isReady = true;
-      this.micMode = this.choice ?? parseMicMode(event.modo_microfono) ?? DEFAULT_MIC_MODE;
-      if (this.micMode === "continua" && !this.captureError) this.tones.play("inicio_escucha");
+      if (!this.captureError) this.tones.play("inicio_escucha");
     } else if (event.type === "transcript") {
-      // en continua no hay botón: la espera se cuenta desde lo último que dijo el cliente
+      // no hay fin de turno explícito: la espera se cuenta desde lo último que dijo el cliente
       if (event.role === "paula") this.clearProcessing();
-      else if (this.micMode === "continua") this.armProcessing();
+      else this.armProcessing();
     } else if (event.type === "error" || event.type === "fin") this.clearProcessing();
     this.opts.onEvent?.(event);
   }
@@ -249,7 +210,7 @@ export class VoiceClient {
   private releaseMic(): void {
     this.clearProcessing();
     this.isReady = false;
-    this.isPressed = false;
+    this.isMuted = false;
     this.capture?.stop();
     this.capture = null;
   }

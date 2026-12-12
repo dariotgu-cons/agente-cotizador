@@ -1,5 +1,4 @@
 import { MicDeniedError } from "./audio/capture.js";
-import { DEFAULT_MIC_MODE, loadMicMode, saveMicMode, type MicMode } from "./audio/mic-mode.js";
 import { VoiceClient, type ServerEvent } from "./ws.js";
 import {
   type CotizacionVista,
@@ -9,15 +8,16 @@ import {
   visorTrasCotizacion,
   visorTrasSugerencias,
   RESALTE_MS,
+  TEXTO_ASESORA,
   TEXTO_CONFIRMAR,
-  TEXTO_PRESIONAR,
+  TEXTO_SILENCIADO,
   TEXTO_SOLO_TEXTO,
   esRechazo,
   esCorreoValido,
   lineasCambiadas,
-  modoDesdeCasilla,
   parseCotizacion,
   parseTarjetas,
+  vistaMicrofono,
 } from "./ui/model.js";
 import { renderLineas, renderResumen, renderTotales, renderVisor } from "./ui/render.js";
 
@@ -30,13 +30,15 @@ const el = {
   mensaje: $("mensaje"),
   ayudaMic: $("ayuda-mic"),
   hablar: $("btn-hablar"),
-  ptt: $<HTMLButtonElement>("btn-ptt"),
-  modo: $("modo"),
-  presionar: $<HTMLInputElement>("chk-presionar"),
   reintentar: $("btn-reintentar"),
   terminar: $("btn-terminar"),
   ver: $("btn-ver") as unknown as HTMLAnchorElement,
+  controles: $("controles"),
+  mic: $<HTMLButtonElement>("btn-mic"),
+  micTexto: $("mic-texto"),
   escribir: $("btn-escribir"),
+  asesora: $<HTMLButtonElement>("btn-asesora"),
+  asesoraTexto: $("asesora-texto"),
   formTexto: $<HTMLFormElement>("form-texto"),
   texto: $<HTMLInputElement>("texto"),
   confirmacion: $("confirmacion"),
@@ -60,17 +62,31 @@ let resalteTimer: ReturnType<typeof setTimeout> | undefined;
 let hablandoTimer: ReturnType<typeof setTimeout> | undefined;
 let escribiendo = false;
 let porConfirmar = false;
+let asesoraPedida = false;
 let visor = VISOR_REPOSO;
 
 let estadoActual: UiState = "inicio";
 
 const enCurso = (): boolean => estadoActual === "conectando" || estadoActual === "escuchando" || estadoActual === "hablando";
 
-/** "Prefiero escribir" está disponible durante toda la conversación (RN-03.24). */
-function pintarEscritura(): void {
-  el.escribir.hidden = !enCurso();
+/** Barra de la conversación: micrófono, teclado y asesora (RN-03.20, RN-03.24, RN-03.26). */
+function pintarControles(): void {
+  const activo = enCurso();
+  const sinMic = client?.micError != null;
+  const silenciado = client?.muted === true;
+  const mic = vistaMicrofono(sinMic, silenciado);
+  el.controles.hidden = !activo;
+  el.mic.disabled = client?.canMute !== true;
+  el.mic.dataset.silenciado = String(mic.apagado);
+  el.micTexto.textContent = mic.texto;
   el.escribir.setAttribute("aria-expanded", String(escribiendo));
-  el.formTexto.hidden = !enCurso() || !escribiendo;
+  el.formTexto.hidden = !activo || !escribiendo;
+  el.asesora.disabled = asesoraPedida || client?.ready !== true;
+  el.asesoraTexto.textContent = asesoraPedida ? "Asesora solicitada" : "Hablar con una asesora";
+  const escuchando = estadoActual === "escuchando";
+  el.orbe.dataset.reposo = String(escuchando && mic.apagado);
+  el.estado.textContent =
+    escuchando && sinMic ? TEXTO_SOLO_TEXTO : escuchando && silenciado ? TEXTO_SILENCIADO : ESTADO_TEXTO[estadoActual];
 }
 
 /** Resumen con "Confirmar cotización" cuando Paula pide el sí (RN-04.18). */
@@ -92,36 +108,6 @@ function esperarFinDeAudio(): void {
   }, 400);
 }
 
-/** Botón, casilla y texto según el modo de micrófono (RN-03.20). */
-function pintarMicrofono(): void {
-  const modo: MicMode = client?.mode ?? loadMicMode() ?? DEFAULT_MIC_MODE;
-  const sinMic = client?.micError != null;
-  const enSesion = estadoActual === "escuchando" || estadoActual === "hablando";
-  const conBoton = enSesion && !sinMic && modo === "presionar" && client?.ready === true;
-  const presionado = client?.pressed === true;
-  el.presionar.checked = modo === "presionar";
-  el.modo.hidden = sinMic || estadoActual === "error" || estadoActual === "fin";
-  el.ptt.hidden = !conBoton;
-  el.ptt.setAttribute("aria-pressed", String(presionado));
-  el.ptt.textContent = presionado ? "Suelta para enviar" : "Presionar para hablar";
-  const reposo = conBoton && !presionado && estadoActual === "escuchando";
-  const soloTexto = sinMic && estadoActual === "escuchando";
-  el.orbe.dataset.reposo = String(reposo || soloTexto);
-  el.estado.textContent = soloTexto ? TEXTO_SOLO_TEXTO : reposo ? TEXTO_PRESIONAR : ESTADO_TEXTO[estadoActual];
-}
-
-function presionar(): void {
-  if (!client?.press()) return;
-  clearTimeout(hablandoTimer);
-  setEstado("escuchando");
-}
-
-function soltar(): void {
-  if (!client?.pressed) return;
-  void client.release();
-  pintarMicrofono();
-}
-
 function setEstado(s: UiState, mensaje?: string): void {
   estadoActual = s;
   el.orbe.dataset.estado = s;
@@ -134,8 +120,7 @@ function setEstado(s: UiState, mensaje?: string): void {
   if (s === "fin" || s === "error") el.ayudaMic.hidden = true;
   el.mensaje.hidden = !mensaje;
   el.mensaje.textContent = mensaje ?? "";
-  pintarMicrofono();
-  pintarEscritura();
+  pintarControles();
   pintarConfirmacion();
 }
 
@@ -223,6 +208,7 @@ async function iniciar(): Promise<void> {
   el.ayudaMic.hidden = true;
   terminando = false;
   porConfirmar = false;
+  asesoraPedida = false;
   setEstado("conectando");
   // Se pide el token y se arma /ws?token= (T-2.1). player.init() corre dentro de client.start(), aún en el gesto del usuario.
   let token: string;
@@ -254,7 +240,9 @@ async function iniciar(): Promise<void> {
     setEstado("inicio", err instanceof Error ? err.message : "No se pudo conectar con Paula.");
     return;
   }
-  if (client === c && c.micError) seguirPorTexto(c.micError);
+  if (client !== c) return;
+  if (c.micError) seguirPorTexto(c.micError);
+  else pintarControles(); // "ready" pudo llegar antes de que se concediera el micrófono
 }
 
 /** Sin micrófono la conversación sigue por texto (RN-03.17, RN-03.24). */
@@ -268,35 +256,19 @@ function seguirPorTexto(error: Error): void {
 el.hablar.addEventListener("click", () => void iniciar());
 el.reintentar.addEventListener("click", () => void iniciar());
 el.terminar.addEventListener("click", finalizar);
-el.presionar.addEventListener("change", () => {
-  const modo = modoDesdeCasilla(el.presionar.checked);
-  if (client) client.setMode(modo);
-  else saveMicMode(modo);
-  pintarMicrofono();
+el.mic.addEventListener("click", () => {
+  if (!client) return;
+  client.setMuted(!client.muted);
+  pintarControles();
 });
-el.ptt.addEventListener("pointerdown", (ev) => {
-  if (ev.button !== 0) return;
-  ev.preventDefault();
-  el.ptt.setPointerCapture(ev.pointerId);
-  presionar();
-});
-for (const tipo of ["pointerup", "pointercancel", "lostpointercapture", "blur"]) el.ptt.addEventListener(tipo, soltar);
-el.ptt.addEventListener("keydown", (ev) => {
-  if ((ev.key === " " || ev.key === "Enter") && !ev.repeat) {
-    ev.preventDefault();
-    presionar();
-  }
-});
-el.ptt.addEventListener("keyup", (ev) => {
-  if (ev.key === " " || ev.key === "Enter") soltar();
-});
-el.ptt.addEventListener("contextmenu", (ev) => ev.preventDefault());
-document.addEventListener("visibilitychange", () => {
-  if (document.hidden) soltar();
+el.asesora.addEventListener("click", () => {
+  if (!client?.sendTexto(TEXTO_ASESORA)) return;
+  asesoraPedida = true;
+  pintarControles();
 });
 el.escribir.addEventListener("click", () => {
   escribiendo = !escribiendo;
-  pintarEscritura();
+  pintarControles();
   if (escribiendo) el.texto.focus();
 });
 el.formTexto.addEventListener("submit", (ev) => {
@@ -331,4 +303,4 @@ document.addEventListener(
   true,
 );
 pintarVisor();
-pintarMicrofono();
+pintarControles();

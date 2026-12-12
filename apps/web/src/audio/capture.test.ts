@@ -110,7 +110,6 @@ describe("el micrófono no queda abierto", () => {
     vi.spyOn(client.player, "init").mockResolvedValue();
     await client.start();
     expect(track.stop).toHaveBeenCalled();
-    expect(client.press()).toBe(false);
     expect((client as unknown as { capture: unknown }).capture).toBeNull();
   });
 });

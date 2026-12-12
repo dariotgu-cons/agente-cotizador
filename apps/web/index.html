@@ -54,23 +54,31 @@
       </main>
 
       <footer class="barra">
-        <p class="total"><span>Total</span> <strong id="total">$0.00</strong></p>
+        <div class="total-fila">
+          <p class="total"><span>Total</span> <strong id="total">$0.00</strong></p>
+          <button id="btn-terminar" class="btn btn--secundario" type="button" hidden>Terminar</button>
+        </div>
         <form id="form-texto" class="escribir" novalidate hidden>
           <input id="texto" class="campo" type="text" maxlength="2000" autocomplete="off" enterkeyhint="send" aria-label="Escribe tu mensaje a Paula" placeholder="Escribe tu mensaje" />
           <button class="btn btn--primario" type="submit">Enviar</button>
         </form>
         <button id="btn-hablar" class="btn btn--primario" type="button">Hablar con Paula</button>
-        <button id="btn-ptt" class="btn btn--primario ptt" type="button" aria-pressed="false" hidden>Presionar para hablar</button>
         <button id="btn-reintentar" class="btn btn--primario" type="button" hidden>Reintentar</button>
         <a id="btn-ver" class="btn btn--primario" href="#" hidden>Ver mi cotización</a>
-        <div class="barra__acciones">
-          <button id="btn-escribir" class="btn btn--secundario" type="button" aria-expanded="false" aria-controls="form-texto" hidden>Prefiero escribir</button>
-          <button id="btn-terminar" class="btn btn--secundario" type="button" hidden>Terminar</button>
+        <div id="controles" class="controles" hidden>
+          <button id="btn-mic" class="btn control control--mic" type="button" data-silenciado="false" disabled>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/><path class="mic__tachado" d="M4 4l16 16"/></svg>
+            <span id="mic-texto">Micrófono activo</span>
+          </button>
+          <button id="btn-escribir" class="btn control" type="button" aria-expanded="false" aria-controls="form-texto">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg>
+            <span>Prefiero escribir</span>
+          </button>
+          <button id="btn-asesora" class="btn control" type="button" disabled>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>
+            <span id="asesora-texto">Hablar con una asesora</span>
+          </button>
         </div>
-        <label id="modo" class="modo">
-          <input id="chk-presionar" type="checkbox" />
-          <span>Presionar para hablar</span>
-        </label>
       </footer>
     </div>
     <script type="module" src="/src/main.ts"></script>
