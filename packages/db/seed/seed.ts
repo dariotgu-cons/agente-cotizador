@@ -38,10 +38,10 @@ for (const [sku, tramos] of Object.entries(TRAMOS)) {
   if (!prod) throw new Error(`Producto ${sku} no existe`);
   for (const t of tramos) {
     await db.insert(reglasPrecio)
-      .values({ productoId: prod.id, tipo: "volumen", cantidadMin: t.cantidadMin, pct: t.pct })
+      .values({ productoId: prod.id, tipo: "volumen", cantidadMin: t.cantidadMin, pct: t.pct, activa: true, vigenteDesde: null, vigenteHasta: null })
       .onConflictDoUpdate({
         target: [reglasPrecio.productoId, reglasPrecio.tipo, reglasPrecio.cantidadMin],
-        set: { pct: t.pct },
+        set: { pct: t.pct, activa: true, vigenteDesde: null, vigenteHasta: null },
       });
   }
 }

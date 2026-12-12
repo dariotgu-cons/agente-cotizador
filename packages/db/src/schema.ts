@@ -37,6 +37,9 @@ export const reglasPrecio = pgTable("reglas_precio", {
   tipo: tipoRegla("tipo").notNull().default("volumen"),
   cantidadMin: qty("cantidad_min").notNull(),
   pct: numeric("pct", { precision: 5, scale: 4 }).notNull(),
+  activa: boolean("activa").notNull().default(true),
+  vigenteDesde: date("vigente_desde", { mode: "string" }),
+  vigenteHasta: date("vigente_hasta", { mode: "string" }),
 }, (t) => [uniqueIndex("reglas_precio_prod_tipo_min").on(t.productoId, t.tipo, t.cantidadMin)]);
 
 export const clientes = pgTable("clientes", {

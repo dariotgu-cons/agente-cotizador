@@ -34,4 +34,10 @@ describe("esquema T-1.1", () => {
     }
     expect(cols(s.cotizacionItems).sujeto_disponibilidad.notNull).toBe(true);
   });
+  it("reglas_precio tiene activa y vigencia (RN-02.3)", () => {
+    const c = cols(s.reglasPrecio);
+    expect(c.activa.notNull).toBe(true);
+    expect(c.vigente_desde.notNull).toBe(false);
+    expect(c.vigente_hasta.notNull).toBe(false);
+  });
 });
