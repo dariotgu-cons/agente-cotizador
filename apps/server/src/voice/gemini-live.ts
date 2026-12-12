@@ -1,6 +1,7 @@
 // Puente Gemini Live (T-2.2): SPEC-03 RN-03.5, RN-03.8, RN-03.12, RN-03.18, RN-03.19; SPEC-04 RN-04.15.
 // El navegador nunca habla con Gemini (regla dura 4): este módulo vive en el servidor.
 import { GoogleGenAI, Modality, type LiveConnectConfig, type FunctionDeclaration } from "@google/genai";
+import { createMetricsTracker, type VoiceMetricsRecord } from "./metrics.js";
 import type { BridgeFactory, ClientMessage, ServerMessage, VoiceBridge } from "./protocol.js";
 
 /** Subconjunto de los mensajes de Gemini Live que usamos. */
@@ -57,6 +58,8 @@ export interface BridgeOptions {
   }) => Promise<SessionDeps>;
   maxReintentos?: number;
   retryDelayMs?: number;
+  /** T-2.6: recibe latencia y duración al cerrar la conversación (sin audio ni datos personales). */
+  onMetrics?: (r: VoiceMetricsRecord) => void | Promise<void>;
 }
 
 export const CONNECTION_LOST_MESSAGE = "Se perdió la conexión";
@@ -116,6 +119,7 @@ export function createGeminiLiveBridgeFactory(opts: BridgeOptions): BridgeFactor
     let link: LiveLink | null = null;
     let handle: string | null = null;
     let closed = false;
+    const metrics = createMetricsTracker(sessionId);
     let reconnecting = false;
     let correoPendiente: ((c: string | null) => void) | null = null;
     let textoCliente = "";
@@ -191,8 +195,10 @@ export function createGeminiLiveBridgeFactory(opts: BridgeOptions): BridgeFactor
       const sc = m.serverContent;
       if (sc) {
         for (const p of sc.modelTurn?.parts ?? []) {
+          if (p.inlineData?.data) metrics.paulaAudio();
           if (p.inlineData?.data) send({ type: "audio", data: p.inlineData.data });
         }
+        if (sc.inputTranscription?.text) metrics.clientSpeech();
         if (sc.inputTranscription?.text) textoCliente += sc.inputTranscription.text;
         if (sc.outputTranscription?.text) {
           vaciarCliente();
@@ -200,10 +206,12 @@ export function createGeminiLiveBridgeFactory(opts: BridgeOptions): BridgeFactor
         }
         if (sc.interrupted) {
           send({ type: "interrupted" }); // RN-03.8
+          metrics.turnEnd();
           vaciarCliente();
           vaciarPaula();
         }
         if (sc.turnComplete) {
+          metrics.turnEnd();
           vaciarCliente();
           vaciarPaula();
         }
@@ -279,6 +287,11 @@ export function createGeminiLiveBridgeFactory(opts: BridgeOptions): BridgeFactor
         vaciarCliente();
         vaciarPaula();
         link?.close();
+        try {
+          await opts.onMetrics?.(metrics.finish());
+        } catch {
+          // la métrica nunca rompe el cierre
+        }
         await cola;
       },
     };

@@ -6,6 +6,7 @@ import {
 } from "@paula/agent";
 import type { Config } from "../config.js";
 import { createGeminiConnector, createGeminiLiveBridgeFactory } from "./gemini-live.js";
+import { fileMetricsSink } from "./metrics.js";
 import type { BridgeFactory } from "./protocol.js";
 
 /** YYYY-MM-DD en America/El_Salvador. */
@@ -14,6 +15,7 @@ const hoy = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/El_Salva
 export function createProductionBridgeFactory(config: Config): BridgeFactory {
   const { db } = createDb(config.DATABASE_URL);
   return createGeminiLiveBridgeFactory({
+    onMetrics: fileMetricsSink(),
     connect: async (handle, cb) => {
       const cfg = await cargarConfig(db);
       const connector = createGeminiConnector({
