@@ -96,7 +96,8 @@ export function createGeminiConnector(o: {
   systemPrompt: string;
   declarations: FunctionDeclaration[];
 }): LiveConnector {
-  const ai = new GoogleGenAI({ apiKey: o.apiKey });
+  // El SDK usa `v1` por defecto y Live solo existe en `v1beta`: con `v1` el handshake responde 404.
+  const ai = new GoogleGenAI({ apiKey: o.apiKey, httpOptions: { apiVersion: "v1beta" } });
   return async (handle, cb) => {
     const session = await ai.live.connect({
       model: o.model,
@@ -117,6 +118,12 @@ export function createGeminiConnector(o: {
 }
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+/** Registra fallos del puente de voz (solo el mensaje; nunca llaves ni audio). */
+function logVoiceError(donde: string, err: unknown): void {
+  const msg = err instanceof Error ? err.message : typeof err === "object" ? JSON.stringify(err) : String(err);
+  console.error(`[voz] ${donde}: ${msg.slice(0, 500)}`);
+}
 
 export function createGeminiLiveBridgeFactory(opts: BridgeOptions): BridgeFactory {
   const maxReintentos = opts.maxReintentos ?? 3;
@@ -299,7 +306,7 @@ export function createGeminiLiveBridgeFactory(opts: BridgeOptions): BridgeFactor
         onclose: () => {
           if (!closed && nuevo === link) void reconectar(false);
         },
-        onerror: () => undefined,
+        onerror: (e) => logVoiceError("gemini.onerror", e),
       };
       let nuevo: LiveLink | null = null;
       nuevo = await opts.connect(h, cb);
@@ -318,7 +325,8 @@ export function createGeminiLiveBridgeFactory(opts: BridgeOptions): BridgeFactor
           try {
             await abrir(handle);
             return;
-          } catch {
+          } catch (err) {
+            logVoiceError(`reconexion intento ${i + 1}/${maxReintentos}`, err);
             if (retryDelayMs > 0) await sleep(retryDelayMs);
           }
         }
@@ -339,7 +347,8 @@ export function createGeminiLiveBridgeFactory(opts: BridgeOptions): BridgeFactor
         });
         (await abrir(null)).sendText(SALUDO_INICIAL);
         iniciarDuracion();
-      } catch {
+      } catch (err) {
+        logVoiceError("arranque de sesion", err);
         send({ type: "error", message: CONNECTION_LOST_MESSAGE });
       }
     })();
