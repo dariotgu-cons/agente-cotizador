@@ -205,10 +205,10 @@ function sumar(a: number, b: number): number {
 
 export async function agregarItem(deps: CotizacionDeps, raw: unknown) {
   const { sku, cantidad, modo, aceptar_sujeto_disponibilidad } = agregarItemInput.parse(raw);
-  const producto = await buscarProducto(deps, sku);
+  // Lecturas independientes en paralelo; la existencia se sigue leyendo sin caché (RN-06.4).
+  const [producto, borrador] = await Promise.all([buscarProducto(deps, sku), deps.cotizaciones.obtenerBorrador(deps.conversacionId)]);
   if (!producto) return { agregado: false as const, motivo: "producto_no_encontrado" as const };
 
-  const borrador = await deps.cotizaciones.obtenerBorrador(deps.conversacionId);
   const lineas = [...(borrador?.lineas ?? [])];
   const idx = lineas.findIndex((l) => l.sku === sku);
 
@@ -236,7 +236,10 @@ export async function agregarItem(deps: CotizacionDeps, raw: unknown) {
 
 export async function actualizarItem(deps: CotizacionDeps, raw: unknown) {
   const { sku, cantidad, aceptar_sujeto_disponibilidad } = actualizarItemInput.parse(raw);
-  const borrador = await deps.cotizaciones.obtenerBorrador(deps.conversacionId);
+  const [borrador, productoActual] = await Promise.all([
+    deps.cotizaciones.obtenerBorrador(deps.conversacionId),
+    cantidad === 0 ? Promise.resolve(null) : buscarProducto(deps, sku), // independientes: en paralelo (RN-06.4: sin caché)
+  ]);
   const lineas = [...(borrador?.lineas ?? [])];
   const idx = lineas.findIndex((l) => l.sku === sku);
   const rechazo = async (motivo: MotivoRechazo, extra?: Record<string, unknown>) => ({
@@ -250,7 +253,7 @@ export async function actualizarItem(deps: CotizacionDeps, raw: unknown) {
   if (cantidad === 0) {
     lineas.splice(idx, 1); // si era la última, el repo descarta el borrador (RN-02.10)
   } else {
-    const producto = await buscarProducto(deps, sku);
+    const producto = productoActual;
     if (!producto) return rechazo("producto_no_encontrado");
     const v = await validarCantidad(deps, producto, cantidad, aceptar_sujeto_disponibilidad ?? false);
     if (!v.ok) return rechazo(v.motivo, v.extra);
