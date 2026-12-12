@@ -5,6 +5,7 @@ import {
   ejecutarTool, functionDeclarations, leerCorreoValido, ttlCache, verCotizacion, type ToolDeps,
 } from "@paula/agent";
 import type { Config } from "../config.js";
+import { createAudioDump } from "./audio-dump.js";
 import { DEFAULT_VOICE_LIMITS, createGeminiConnector, createGeminiLiveBridgeFactory } from "./gemini-live.js";
 import { createFraseEspera } from "./frase-espera.js";
 import { modoMicrofonoSchema, type BridgeFactory, type ModoMicrofono } from "./protocol.js";
@@ -17,6 +18,9 @@ const hoy = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/El_Salva
 const TTL_CONFIG_MS = 10_000;
 const TTL_REGLAS_MS = 5_000;
 const TTL_IMAGENES_MS = 30_000;
+
+/** `voz_paula` de `configuracion` (SPEC-03, RN-03.1). */
+const vozPaula = (cfg: Record<string, string>) => cfg.voz_paula || "Kore";
 
 const num = (v: string | undefined, d: number) => {
   const n = Number(v);
@@ -53,16 +57,20 @@ function buildBridgeFactory(
   const imagenesCache = ttlCache(TTL_IMAGENES_MS, async () =>
     new Map((await createCatalogoRepo(db).listarActivos()).map((p) => [p.sku, p.imagen_url])),
   );
-  const fraseEspera = createFraseEspera(
-    createGeminiConnector({
+  // Misma voz que la conversación: si no, la frase de espera suena a otra persona (RN-03.23).
+  const fraseEspera = createFraseEspera(async (handle, cb) => {
+    const connector = createGeminiConnector({
       apiKey: config.GEMINI_API_KEY,
       model: config.GEMINI_LIVE_MODEL,
       systemPrompt: "Eres una locutora. Di exactamente la frase que te den, en español, sin agregar nada.",
       declarations: [],
-    }),
-  );
+      voz: vozPaula(await cargarConfigCache()),
+    });
+    return connector(handle, cb);
+  });
   return createGeminiLiveBridgeFactory({
     fraseEspera,
+    dumpAudio: process.env.VOICE_DUMP_DIR ? createAudioDump(process.env.VOICE_DUMP_DIR) : undefined,
     timing: process.env.VOICE_TIMING === "1" ? (etapa, ms) => console.log(`[voz-t] ${etapa}: ${ms.toFixed(0)} ms`) : undefined,
     getLimits: async () => {
       const cfg = await cargarConfigCache();
@@ -84,6 +92,7 @@ function buildBridgeFactory(
           max_alternativas_agotado: Number(cfg.max_alternativas_agotado ?? 2),
         }),
         declarations: functionDeclarations(),
+        voz: vozPaula(cfg),
       });
       return connector(handle, cb);
     },
