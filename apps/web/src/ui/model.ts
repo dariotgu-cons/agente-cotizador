@@ -114,6 +114,7 @@ export const ESTADO_TEXTO: Record<UiState, string> = {
 };
 
 export const TEXTO_PRESIONAR = "Mantén presionado para hablar"; // RN-03.20
+export const TEXTO_SOLO_TEXTO = "Escríbele a Paula"; // RN-03.17, RN-03.24
 
 export interface MensajeVista {
   role: "user" | "paula";

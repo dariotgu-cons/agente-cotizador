@@ -1,6 +1,6 @@
 # SPEC-03 Conversación por voz con Paula
 
-Estado: APROBADA (2026-12-10), actualizada 2026-12-11 (DEC-36 a DEC-39)
+Estado: APROBADA (2026-12-10), actualizada 2026-12-12 (DEC-36 a DEC-40)
 
 ## Objetivo
 Definir cómo habla, escucha y se comporta Paula en una sesión de voz en tiempo real desde la página web (Gemini Live). El armado de la cotización y sus tools se definen en SPEC-04.
@@ -12,7 +12,7 @@ Definir cómo habla, escucha y se comporta Paula en una sesión de voz en tiempo
 - **RN-03.3** Solo habla de productos, precios, existencias y cotizaciones de `nombre_empresa`. Si el cliente se sale del tema, responde en una frase y vuelve a la cotización. No es un asistente general.
 
 **Inicio y cierre**
-- **RN-03.4** Antes de iniciar, la página muestra el aviso "La conversación se transcribe para preparar tu cotización" y el botón "Hablar con Paula". La sesión empieza al tocarlo y conceder el micrófono.
+- **RN-03.4** Antes de iniciar, la página muestra el aviso "La conversación se transcribe para preparar tu cotización" y el botón "Hablar con Paula". La sesión empieza al tocarlo y la página pide el micrófono. Si el cliente lo deniega o el micrófono falla, la sesión empieza igual y se conversa por texto (RN-03.17, RN-03.24).
 - **RN-03.5** Paula habla primero, en máximo 2 frases: saludo, nombre, empresa y pregunta abierta. Ejemplo: "Hola, soy Paula de Materiales Horizonte. ¿Qué materiales necesitas cotizar hoy?"
 - **RN-03.6** La sesión termina cuando: se finaliza la cotización (SPEC-04), el cliente se despide, el cliente toca "Terminar", o se cumple el límite de RN-03.12. Paula se despide en una frase.
 
@@ -35,16 +35,16 @@ Definir cómo habla, escucha y se comporta Paula en una sesión de voz en tiempo
 - **RN-03.16** Paula pasa el caso a un asesor (`escalar_a_humano`) si el cliente pide descuento (RN-02.8), pide hablar con una persona, o Paula falla 2 veces seguidas en entender lo mismo. Para escalar pide un correo (escrito, RN-03.15), guarda el motivo y dice que un asesor te escribirá.
 
 **Errores**
-- **RN-03.17** Micrófono denegado: la página explica cómo habilitarlo en el navegador del celular.
+- **RN-03.17** Micrófono denegado: la página explica cómo habilitarlo en el navegador del celular y la conversación sigue por texto (RN-03.24).
 - **RN-03.18** Conexión perdida: reintento automático hasta 3 veces con reanudación; si falla, mensaje "Se perdió la conexión" y botón "Reintentar". El borrador no se pierde.
 - **RN-03.19** Toda la conversación (transcripción del cliente y de Paula, y llamadas a tools) se guarda en `mensajes` (SPEC-04).
 
-**Interacción en obra (DEC-36 a DEC-39)**
-- **RN-03.20** El micrófono empieza en modo "presionar para hablar": el cliente mantiene presionado el botón mientras habla y, al soltarlo, Paula procesa el turno. Un interruptor "Conversación continua" activa el micrófono abierto con detección de voz. La página recuerda la última elección en el dispositivo (DEC-36).
-- **RN-03.21** En conversación continua, Paula no responde ni se calla por ruido sin palabras reconocibles, como una máquina o un golpe. La sensibilidad de detección se ajusta con `umbral_voz` (DEC-36).
+**Interacción en obra (DEC-36 a DEC-40)**
+- **RN-03.20** El micrófono empieza en modo "Conversación continua": micrófono abierto con detección de voz. Al apagar el interruptor "Conversación continua" se usa "presionar para hablar": el cliente mantiene presionado el botón mientras habla y, al soltarlo, Paula procesa el turno. La página recuerda la última elección en el dispositivo (DEC-40).
+- **RN-03.21** En conversación continua, Paula no responde ni se calla por ruido sin palabras reconocibles, como una máquina o un golpe. La sensibilidad de detección se ajusta con `umbral_voz` (DEC-36). Un ruido sin palabras tampoco apaga el aviso de silencio (RN-03.11) ni reinicia la cuenta de avisos.
 - **RN-03.22** Señales sonoras cortas y de volumen bajo para: inicio de escucha, fin de turno, error de conexión y fin de sesión. Si Paula tarda más de 1.5 s en responder, suena un tono de "procesando". Las señales nunca reemplazan el texto en pantalla (DEC-39).
 - **RN-03.23** Si una tool tarda más de `espera_tool_ms`, Paula dice una frase corta de espera, como "un momento, reviso el precio", una sola vez por turno (DEC-39).
-- **RN-03.24** El botón "Prefiero escribir" está disponible en todo momento y abre un campo de texto dentro de la misma conversación. Lo escrito sigue el mismo flujo que la voz, y Paula responde en voz y en texto. Voz y texto se alternan sin reiniciar la sesión (DEC-38).
+- **RN-03.24** El botón "Prefiero escribir" está disponible durante toda la conversación, también sin micrófono (denegado o con fallas), y abre un campo de texto dentro de la misma conversación. Lo escrito sigue el mismo flujo que la voz, y Paula responde en voz y en texto. Voz y texto se alternan sin reiniciar la sesión. Sin micrófono, el campo de texto aparece abierto y la sesión se conversa solo por texto (DEC-38).
 - **RN-03.25** Paula entiende los términos regionales de los sinónimos de SPEC-01, incluidos los de El Salvador (por ejemplo "fierro" para varilla). Los términos se validan con el operador antes de la demo (DEC-39).
 
 ## Parámetros
@@ -55,7 +55,8 @@ Definir cómo habla, escucha y se comporta Paula en una sesión de voz en tiempo
 | `duracion_max_min` | 15 | tabla `configuracion` |
 | `sesiones_por_ip_hora` | 5 | tabla `configuracion` |
 | `sesiones_simultaneas` | 3 | tabla `configuracion` |
-| `modo_microfono_defecto` | presionar | tabla `configuracion` (DEC-36) |
+| `modo_microfono_defecto` | continua | tabla `configuracion` (DEC-40) |
+| `umbral_voz` | 500 (energía RMS del audio PCM16, 0-32767; debajo se trata como ruido) | tabla `configuracion` (RN-03.21) |
 | `espera_tool_ms` | 1500 | tabla `configuracion` (RN-03.23) |
 | `GEMINI_LIVE_MODEL` | `gemini-3.1-flash-live-preview` | variable de entorno |
 
@@ -88,9 +89,10 @@ Definir cómo habla, escucha y se comporta Paula en una sesión de voz en tiempo
 - **CA-03.12** Dadas 10 conversaciones de prueba, entonces Paula siempre tutea y nunca usa "usted", "vos" ni formas de voseo.
 - **CA-03.13** Dado que Paula pide el correo, entonces aparece el campo en pantalla; un correo sin "@" se rechaza y uno válido queda guardado en el cliente.
 
-- **CA-03.14** Dada una sesión nueva, entonces el micrófono está en "presionar para hablar" y solo escucha mientras el botón está presionado; activar "Conversación continua" cambia el modo y se recuerda al volver.
+- **CA-03.14** Dada una sesión nueva sin elección previa en el dispositivo, entonces el micrófono está en "Conversación continua"; al apagarlo pasa a "presionar para hablar", solo escucha mientras el botón está presionado y la elección se recuerda al volver.
 - **CA-03.15** Dado ruido de máquina sin palabras en conversación continua, entonces Paula no responde ni se interrumpe; dado que una tool tarda más de 1.5 s, entonces Paula dice una frase de espera y suena el tono de procesando.
 - **CA-03.16** Dado que el cliente pulsa "Prefiero escribir" a mitad de una conversación, entonces escribe un mensaje, Paula responde en voz y texto, y la sesión sigue sin reiniciarse.
+- **CA-03.17** Dado que el cliente toca "Hablar con Paula" y deniega el micrófono, entonces la sesión empieza, aparecen la ayuda para habilitarlo y el campo de texto, el cliente escribe y Paula responde en voz y texto.
 
 ## Fuera de alcance
 Video, cámara, análisis de imagen (DEC-01), otros idiomas, llamadas telefónicas, WhatsApp (DEC-02), elegir voz desde la página, recordar clientes entre sesiones.

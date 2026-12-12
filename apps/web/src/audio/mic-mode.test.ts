@@ -61,10 +61,36 @@ async function conectar(ready: Record<string, unknown> = {}) {
 const hablar = () => captura.onChunk!(new Int16Array([1, 2]).buffer);
 const tipos = () => sent.map((m) => m.type);
 
-describe("presionar para hablar (CA-03.14, RN-03.20)", () => {
-  it("una sesión nueva empieza en presionar y no envía audio sin el botón", async () => {
+describe("modo por defecto (CA-03.14, RN-03.20, DEC-40)", () => {
+  it("una sesión nueva empieza en conversación continua y envía audio sin botón", async () => {
+    const { client, tono } = await conectar();
+    expect(client.mode).toBe("continua");
+    expect(tono).toHaveBeenCalledWith("inicio_escucha");
+    hablar();
+    expect(tipos()).toEqual(["audio"]);
+    expect(loadMicMode()).toBeNull();
+  });
+
+  it("elegir presionar para hablar se recuerda aunque el servidor mande continua", async () => {
     const { client } = await conectar();
-    expect(client.mode).toBe("presionar");
+    client.setMode("presionar");
+    expect(loadMicMode()).toBe("presionar");
+    const otro = await conectar({ modo_microfono: "continua" });
+    expect(otro.client.mode).toBe("presionar");
+  });
+
+  it("quien ya había elegido continua la conserva aunque el servidor mande presionar", async () => {
+    saveMicMode("continua");
+    const { client } = await conectar({ modo_microfono: "presionar" });
+    expect(client.mode).toBe("continua");
+  });
+});
+
+describe("presionar para hablar (CA-03.14, RN-03.20)", () => {
+  beforeEach(() => saveMicMode("presionar"));
+
+  it("no envía audio sin el botón", async () => {
+    await conectar();
     hablar();
     expect(sent).toEqual([]);
   });
@@ -96,8 +122,6 @@ describe("presionar para hablar (CA-03.14, RN-03.20)", () => {
     hablar();
     expect(tipos()).toEqual(["audio"]);
     expect(loadMicMode()).toBe("continua");
-    const otro = await conectar({ modo_microfono: "presionar" });
-    expect(otro.client.mode).toBe("continua");
   });
 
   it("volver a presionar cierra el turno abierto y deja de enviar", async () => {
@@ -109,9 +133,9 @@ describe("presionar para hablar (CA-03.14, RN-03.20)", () => {
   });
 
   it("sin elección guardada usa el modo que manda ready", async () => {
-    const { client } = await conectar({ modo_microfono: "continua" });
-    expect(client.mode).toBe("continua");
-    expect(loadMicMode()).toBeNull();
+    localStorage.setItem("paula.modo_microfono", "");
+    const { client } = await conectar({ modo_microfono: "presionar" });
+    expect(client.mode).toBe("presionar");
   });
 
   it("presionar corta a Paula y descarta su audio mientras el botón sigue presionado (RN-03.8)", async () => {
@@ -141,6 +165,34 @@ describe("presionar para hablar (CA-03.14, RN-03.20)", () => {
   });
 });
 
+describe("micrófono denegado: conversación por texto (CA-03.17, RN-03.17, RN-03.24)", () => {
+  async function sinMicrofono(error: Error) {
+    const { startCapture } = await import("./capture.js");
+    vi.mocked(startCapture).mockImplementationOnce(async () => {
+      throw error;
+    });
+    return conectar();
+  }
+
+  it("la sesión sigue abierta y se puede escribir y oír a Paula", async () => {
+    const { client } = await sinMicrofono(new Error("denegado"));
+    const encola = vi.spyOn(client.player, "enqueue").mockImplementation(() => {});
+    expect(client.micError?.message).toBe("denegado");
+    expect(socket.close).not.toHaveBeenCalled();
+    expect(client.ready).toBe(true);
+    expect(client.sendTexto("20 sacos de cemento")).toBe(true);
+    expect(sent).toEqual([{ type: "texto", texto: "20 sacos de cemento" }]);
+    client.handleEvent(JSON.stringify({ type: "audio", data: "AQA=" }));
+    expect(encola).toHaveBeenCalled();
+    client.stop();
+  });
+
+  it("con micrófono no hay micError", async () => {
+    const { client } = await conectar();
+    expect(client.micError).toBeNull();
+  });
+});
+
 describe("conversación continua ante ruido (RN-03.21)", () => {
   it("el cliente no corta a Paula por su cuenta: solo cuando el servidor manda interrupted", async () => {
     const { client } = await conectar({ modo_microfono: "continua" });
@@ -151,6 +203,8 @@ describe("conversación continua ante ruido (RN-03.21)", () => {
 });
 
 describe("señales sonoras (RN-03.22, CA-03.15)", () => {
+  beforeEach(() => saveMicMode("presionar"));
+
   it("inicio de escucha al presionar y fin de turno al soltar", async () => {
     const { client, tono } = await conectar();
     client.press();
@@ -181,7 +235,8 @@ describe("señales sonoras (RN-03.22, CA-03.15)", () => {
   });
 
   it("en continua cuenta desde la última transcripción del cliente", async () => {
-    const { client, tono } = await conectar({ modo_microfono: "continua" });
+    saveMicMode("continua");
+    const { client, tono } = await conectar();
     vi.useFakeTimers();
     client.handleEvent(JSON.stringify({ type: "transcript", role: "user", text: "cemento" }));
     vi.advanceTimersByTime(1501);

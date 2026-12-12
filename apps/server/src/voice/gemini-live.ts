@@ -524,7 +524,8 @@ export function createGeminiLiveBridgeFactory(opts: BridgeOptions): BridgeFactor
           else if (colaVozMs > 0) colaVozMs -= buf.length / 32; // PCM16 a 16 kHz: 32 bytes por ms
           else if (rms > 0) data = Buffer.alloc(buf.length).toString("base64"); // ruido -> silencio (RN-03.21)
           if (esVoz && !despidiendo) {
-            vozCliente();
+            // La energía solo aplaza el aviso: un golpe sin palabras no lo apaga ni reinicia los avisos (RN-03.11, RN-03.21).
+            if (silencioTimer) armarSilencio();
             if (opts.timing) {
               ultimaVozAt = performance.now();
               toolRespAt = null;

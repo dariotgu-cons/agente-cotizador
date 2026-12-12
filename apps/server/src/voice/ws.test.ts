@@ -64,7 +64,7 @@ describe("POST /session y /ws (RN-03.13)", () => {
     const { token } = (await app.inject({ method: "POST", url: "/session" })).json();
     const ws = new WebSocket(`${base}/ws?token=${token}`);
     const msg = await new Promise<string>((r) => (ws.onmessage = (e) => r(String(e.data))));
-    expect(JSON.parse(msg)).toEqual({ type: "ready", modo_microfono: "presionar" });
+    expect(JSON.parse(msg)).toEqual({ type: "ready", modo_microfono: "continua" });
     const ws2 = new WebSocket(`${base}/ws?token=${token}`);
     const ok = await new Promise<boolean>((r) => {
       ws2.onopen = () => r(true);
@@ -87,18 +87,18 @@ describe("protocolo /ws (RN-03.20, RN-03.24)", () => {
   }
 
   it("ready incluye el modo_microfono de la configuración", async () => {
-    const { ws, ready } = await conectar({ getModoMicrofono: async () => "continua" });
-    expect(ready).toEqual({ type: "ready", modo_microfono: "continua" });
+    const { ws, ready } = await conectar({ getModoMicrofono: async () => "presionar" });
+    expect(ready).toEqual({ type: "ready", modo_microfono: "presionar" });
     ws.close();
   });
 
-  it("si falla la lectura de configuración usa presionar", async () => {
+  it("si falla la lectura de configuración usa continua (DEC-40)", async () => {
     const { ws, ready } = await conectar({
       getModoMicrofono: async () => {
         throw new Error("sin base");
       },
     });
-    expect(ready).toEqual({ type: "ready", modo_microfono: "presionar" });
+    expect(ready).toEqual({ type: "ready", modo_microfono: "continua" });
     ws.close();
   });
 

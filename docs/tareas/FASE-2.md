@@ -15,12 +15,12 @@ Meta: desde el celular, el cliente cotiza hablando con Paula y ve la cotización
 ## T-2.3 Audio en el navegador
 - Specs: SPEC-03 RN-03.8, RN-03.17, RN-03.20, RN-03.21, RN-03.22
 - Archivos: `apps/web/public/pcm-worklet.js`, `src/audio/capture.ts`, `player.ts`, `src/ws.ts`
-- Hecho cuando: captura a PCM 16 kHz, reproduce 24 kHz y corta en menos de 300 ms al recibir `interrupted` (CA-03.2), en Chrome Android y Safari iOS, con "presionar para hablar" por defecto (CA-03.14) y tonos de estado (CA-03.15).
+- Hecho cuando: captura a PCM 16 kHz, reproduce 24 kHz y corta en menos de 300 ms al recibir `interrupted` (CA-03.2), en Chrome Android y Safari iOS, con "Conversación continua" por defecto (CA-03.14, DEC-40) y tonos de estado (CA-03.15).
 
 ## T-2.4 Interfaz de Paula
 - Specs: SPEC-03 (estados visibles, RN-03.4, RN-03.15, RN-03.24); SPEC-04 RN-04.9 a RN-04.14, RN-04.18, RN-04.19; DEC-22, DEC-37, DEC-38
 - Archivos: `apps/web/index.html`, `src/ui/*.ts`, `styles.css`
-- Hecho cuando: CA-03.1, CA-03.13, CA-03.16, CA-04.7, CA-04.8, CA-04.10, CA-04.14, CA-04.15 pasan en un celular de 360 px.
+- Hecho cuando: CA-03.1, CA-03.13, CA-03.16, CA-03.17, CA-04.7, CA-04.8, CA-04.10, CA-04.14, CA-04.15 pasan en un celular de 360 px.
 
 ## T-2.5 Silencios, límites y escalamiento
 - Specs: SPEC-03 RN-03.11, RN-03.12, RN-03.16
