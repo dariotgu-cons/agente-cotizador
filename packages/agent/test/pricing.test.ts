@@ -13,6 +13,20 @@ const reglas: ReglaPrecio[] = [
 ];
 const cem = (c: number, p = "9.75") => ({ sku: "CEM-001", cantidad: c, precio_unitario: p });
 
+describe("cantidades decimales", () => {
+  it("2.5 m3 a 98.00 y 1.125 a 0.95 (redondeo mitad arriba)", () => {
+    const r = calcularCotizacion([{ sku: "CEM-004", cantidad: 2.5, precio_unitario: "98.00" }, { sku: "ELE-001", cantidad: 1.125, precio_unitario: "0.95" }], [], config, hoy);
+    expect(r.lineas.map((l) => l.bruto)).toEqual(["245.00", "1.07"]); // 1.06875 -> 1.07
+    expect(r.subtotal_neto).toBe("246.07");
+  });
+  it("tramo de volumen con cantidad decimal y rechazo de más de 3 decimales", () => {
+    const rg = [vol("BLO-004", 2.5, "0.10")];
+    expect(calcularCotizacion([{ sku: "BLO-004", cantidad: 2.5, precio_unitario: "22.00" }], rg, config, hoy).lineas[0]!.descuento).toBe("5.50");
+    expect(calcularCotizacion([{ sku: "BLO-004", cantidad: 2.499, precio_unitario: "22.00" }], rg, config, hoy).lineas[0]!.descuento).toBe("0.00");
+    expect(() => calcularCotizacion([{ sku: "X", cantidad: 1.0005, precio_unitario: "1.00" }], [], config, hoy)).toThrow();
+  });
+});
+
 describe("calcularCotizacion", () => {
   it("CA-02.1 Ejemplo A", () => {
     const r = calcularCotizacion([cem(20), { sku: "ACE-001", cantidad: 50, precio_unitario: "4.20" }], reglas, config, hoy);
