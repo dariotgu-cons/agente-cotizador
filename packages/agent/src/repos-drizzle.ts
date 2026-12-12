@@ -1,0 +1,200 @@
+// Implementaciones Drizzle de CatalogoRepo y CotizacionRepo (SPEC-01, SPEC-04, SPEC-06).
+import { and, eq, sql } from "drizzle-orm";
+import {
+  clientes, configuracion, conversaciones, cotizacionItems, cotizaciones, folioContadores, productos, reglasPrecio,
+  type Db,
+} from "@paula/db";
+import { calcularCotizacion, type ReglaPrecio } from "./pricing.js";
+import type { CatalogoRepo, ProductoCatalogo } from "./tools/buscar-productos.js";
+import type { Borrador, CotizacionRepo, LineaGuardada } from "./tools/cotizacion.js";
+
+/** Sin caché: refleja la base en cada llamada (CA-01.7, RN-06.4). */
+export function createCatalogoRepo(db: Db): CatalogoRepo {
+  return {
+    async listarActivos(): Promise<ProductoCatalogo[]> {
+      const rows = await db.select().from(productos).where(eq(productos.activo, true));
+      return rows.map((p) => ({
+        sku: p.sku,
+        nombre: p.nombre,
+        descripcion: p.descripcion,
+        categoria: p.categoria,
+        unidad: p.unidad,
+        precio_base: p.precioBase,
+        cantidad_minima: p.cantidadMinima,
+        multiplo: p.multiplo,
+        permite_decimal: p.permiteDecimal,
+        sinonimos: p.sinonimos,
+        activo: p.activo,
+        imagen_url: p.imagenUrl,
+        existencia: p.existencia,
+        existencia_minima: p.existenciaMinima,
+      }));
+    },
+  };
+}
+
+export async function cargarReglas(db: Db): Promise<ReglaPrecio[]> {
+  const rows = await db
+    .select({ sku: productos.sku, cantidadMin: reglasPrecio.cantidadMin, pct: reglasPrecio.pct, tipo: reglasPrecio.tipo })
+    .from(reglasPrecio)
+    .innerJoin(productos, eq(productos.id, reglasPrecio.productoId));
+  return rows.map((r) => ({
+    sku: r.sku,
+    tipo: r.tipo,
+    cantidad_min: Number(r.cantidadMin),
+    pct: r.pct,
+    activa: true,
+    vigente_desde: null,
+    vigente_hasta: null,
+  }));
+}
+
+export async function cargarConfig(db: Db): Promise<Record<string, string>> {
+  const rows = await db.select().from(configuracion);
+  return Object.fromEntries(rows.map((r) => [r.clave, r.valor]));
+}
+
+/** Crea la conversación (RN-03.19) y devuelve su id. */
+export async function crearConversacion(db: Db, ip: string | null = null): Promise<string> {
+  const [c] = await db.insert(conversaciones).values({ ip }).returning({ id: conversaciones.id });
+  return c!.id;
+}
+
+export interface CotizacionRepoOpts {
+  iva_pct: string;
+  /** YYYY-MM-DD en America/El_Salvador. */
+  hoy: () => string;
+}
+
+export function createCotizacionRepo(db: Db, opts: CotizacionRepoOpts): CotizacionRepo {
+  return {
+    async obtenerBorrador(conversacionId): Promise<Borrador | null> {
+      const [c] = await db.select().from(cotizaciones).where(eq(cotizaciones.conversacionId, conversacionId));
+      if (!c || c.estado !== "borrador") return null;
+      const items = await db
+        .select()
+        .from(cotizacionItems)
+        .where(eq(cotizacionItems.cotizacionId, c.id))
+        .orderBy(cotizacionItems.creadoEn);
+      return {
+        cliente_id: c.clienteId,
+        lineas: items.map((i) => ({
+          sku: i.sku,
+          cantidad: Number(i.cantidad),
+          precio_unitario: i.precioUnitario,
+          nombre: i.nombre,
+          unidad: i.unidad,
+          sujeto_disponibilidad: i.sujetoDisponibilidad,
+        })),
+      };
+    },
+
+    async guardarLineas(conversacionId, lineas: LineaGuardada[]) {
+      const reglas = await cargarReglas(db);
+      await db.transaction(async (tx) => {
+        let c = (await tx.select().from(cotizaciones).where(eq(cotizaciones.conversacionId, conversacionId)))[0];
+        if (lineas.length === 0) {
+          if (c) await tx.delete(cotizaciones).where(eq(cotizaciones.id, c.id)); // RN-02.10: items en cascada
+          return;
+        }
+        if (!c) {
+          const [conv] = await tx.select().from(conversaciones).where(eq(conversaciones.id, conversacionId));
+          c = (await tx.insert(cotizaciones).values({ conversacionId, clienteId: conv?.clienteId ?? null }).returning())[0]!;
+        }
+        const cot = c;
+        const ids = await tx.select({ sku: productos.sku, id: productos.id }).from(productos);
+        const porSku = new Map(ids.map((p) => [p.sku, p.id]));
+        const calc = calcularCotizacion(
+          lineas.map((l) => ({ sku: l.sku, cantidad: l.cantidad, precio_unitario: l.precio_unitario })),
+          reglas,
+          { iva_pct: opts.iva_pct },
+          opts.hoy(),
+        );
+        await tx.delete(cotizacionItems).where(eq(cotizacionItems.cotizacionId, cot.id));
+        await tx.insert(cotizacionItems).values(
+          lineas.map((l, i) => {
+            const k = calc.lineas[i]!;
+            return {
+              cotizacionId: cot.id,
+              productoId: porSku.get(l.sku)!,
+              sku: l.sku,
+              nombre: l.nombre,
+              unidad: l.unidad,
+              cantidad: String(l.cantidad),
+              precioUnitario: l.precio_unitario,
+              brutoLinea: k.bruto,
+              pctDescuento: k.pct_descuento,
+              descuentoLinea: k.descuento,
+              netoLinea: k.neto,
+              sujetoDisponibilidad: l.sujeto_disponibilidad,
+            };
+          }),
+        );
+        await tx
+          .update(cotizaciones)
+          .set({ subtotalNeto: calc.subtotal_neto, iva: calc.iva, total: calc.total })
+          .where(eq(cotizaciones.id, cot.id));
+      });
+    },
+
+    async registrarCliente(conversacionId, nombre, empresa) {
+      return db.transaction(async (tx) => {
+        const [conv] = await tx.select().from(conversaciones).where(eq(conversaciones.id, conversacionId));
+        let id = conv?.clienteId ?? null;
+        if (id) {
+          await tx.update(clientes).set({ nombre, empresa }).where(eq(clientes.id, id));
+        } else {
+          id = (await tx.insert(clientes).values({ nombre, empresa }).returning({ id: clientes.id }))[0]!.id;
+          await tx.update(conversaciones).set({ clienteId: id }).where(eq(conversaciones.id, conversacionId));
+        }
+        await tx.update(cotizaciones).set({ clienteId: id }).where(eq(cotizaciones.conversacionId, conversacionId));
+        return id;
+      });
+    },
+
+    async guardarCorreo(conversacionId, correo) {
+      const [conv] = await db.select().from(conversaciones).where(eq(conversaciones.id, conversacionId));
+      if (conv?.clienteId) {
+        await db.update(clientes).set({ correo }).where(eq(clientes.id, conv.clienteId));
+        return;
+      }
+      // Correo antes del nombre: cliente provisional que registrarCliente completará.
+      const [c] = await db.insert(clientes).values({ nombre: "(sin nombre)", correo }).returning({ id: clientes.id });
+      await db.update(conversaciones).set({ clienteId: c!.id }).where(eq(conversaciones.id, conversacionId));
+    },
+
+    async finalizar(conversacionId, datos) {
+      return db.transaction(async (tx) => {
+        const anio = Number(opts.hoy().slice(0, 4));
+        const [cont] = await tx
+          .insert(folioContadores)
+          .values({ anio, ultimo: 1 })
+          .onConflictDoUpdate({ target: folioContadores.anio, set: { ultimo: sql`${folioContadores.ultimo} + 1` } })
+          .returning({ ultimo: folioContadores.ultimo });
+        const folio = `COT-${anio}-${String(cont!.ultimo).padStart(4, "0")}`;
+        await tx
+          .update(cotizaciones)
+          .set({
+            folio,
+            tokenPublico: datos.token_publico,
+            estado: "enviada",
+            subtotalNeto: datos.subtotal_neto,
+            iva: datos.iva,
+            total: datos.total,
+            ivaPct: opts.iva_pct,
+            vigenteHasta: datos.vigente_hasta,
+            finalizadaEn: new Date(),
+          })
+          .where(and(eq(cotizaciones.conversacionId, conversacionId), eq(cotizaciones.estado, "borrador")));
+        return { folio };
+      });
+    },
+
+    async marcarEscalada(conversacionId, motivo) {
+      await db
+        .update(conversaciones)
+        .set({ escalada: true, motivoEscalamiento: motivo })
+        .where(eq(conversaciones.id, conversacionId));
+    },
+  };
+}

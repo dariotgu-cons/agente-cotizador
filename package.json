@@ -7,6 +7,7 @@
   "packageManager": "pnpm@12.29.0",
   "scripts": {
     "dev": "pnpm -r --parallel --filter \"./apps/*\" dev",
+    "chat": "pnpm --filter @paula/agent chat",
     "db:generate": "pnpm --filter @paula/db db:generate",
     "db:migrate": "pnpm --filter @paula/db db:migrate",
     "db:seed": "pnpm --filter @paula/db db:seed",
