@@ -1,0 +1,288 @@
+// Puente Gemini Live (T-2.2): SPEC-03 RN-03.5, RN-03.8, RN-03.12, RN-03.18, RN-03.19; SPEC-04 RN-04.15.
+// El navegador nunca habla con Gemini (regla dura 4): este módulo vive en el servidor.
+import { GoogleGenAI, Modality, type LiveConnectConfig, type FunctionDeclaration } from "@google/genai";
+import type { BridgeFactory, ClientMessage, ServerMessage, VoiceBridge } from "./protocol.js";
+
+/** Subconjunto de los mensajes de Gemini Live que usamos. */
+export interface LiveMessage {
+  serverContent?: {
+    modelTurn?: { parts?: { inlineData?: { data?: string; mimeType?: string } }[] };
+    interrupted?: boolean;
+    turnComplete?: boolean;
+    inputTranscription?: { text?: string };
+    outputTranscription?: { text?: string };
+  };
+  toolCall?: { functionCalls?: { id?: string; name?: string; args?: Record<string, unknown> }[] };
+  goAway?: { timeLeft?: string };
+  sessionResumptionUpdate?: { newHandle?: string; resumable?: boolean };
+}
+
+export interface LiveCallbacks {
+  onmessage: (m: LiveMessage) => void;
+  onclose?: () => void;
+  onerror?: (e: unknown) => void;
+}
+
+/** Conexión abierta con Gemini Live (se sustituye en pruebas). */
+export interface LiveLink {
+  sendAudio(base64Pcm16k: string): void;
+  sendText(text: string): void;
+  sendToolResponse(responses: { id?: string; name?: string; response: Record<string, unknown> }[]): void;
+  close(): void;
+}
+
+export type LiveConnector = (handle: string | null, cb: LiveCallbacks) => Promise<LiveLink>;
+
+export interface MensajeGuardado {
+  rol: "cliente" | "paula" | "tool";
+  contenido?: string;
+  tool?: string;
+  datos?: unknown;
+}
+
+/** Lo que el puente necesita por sesión: las tools reales (misma lógica que T-1.6) y la persistencia. */
+export interface SessionDeps {
+  ejecutar: (name: string, args: unknown) => Promise<unknown>;
+  /** Estado actual de la cotización, calculado en servidor (nunca por el modelo). */
+  ver: () => Promise<unknown>;
+  guardar: (m: MensajeGuardado) => Promise<void>;
+}
+
+export interface BridgeOptions {
+  connect: LiveConnector;
+  createDeps: (ctx: {
+    sessionId: string;
+    /** Emite `pedir_correo` y espera el mensaje `correo` del cliente (null si lo omite). */
+    solicitarCorreo: (motivo: "cotizacion" | "escalamiento") => Promise<string | null>;
+  }) => Promise<SessionDeps>;
+  maxReintentos?: number;
+  retryDelayMs?: number;
+}
+
+export const CONNECTION_LOST_MESSAGE = "Se perdió la conexión";
+const SALUDO_INICIAL = "Hola";
+
+/** Config de la sesión Live: reanudación y compresión de contexto activas (RN-03.12, CA-03.6). */
+export function buildLiveConfig(
+  systemPrompt: string,
+  handle: string | null,
+  declarations: FunctionDeclaration[],
+): LiveConnectConfig {
+  return {
+    responseModalities: [Modality.AUDIO],
+    systemInstruction: systemPrompt,
+    tools: [{ functionDeclarations: declarations }],
+    inputAudioTranscription: {},
+    outputAudioTranscription: {},
+    sessionResumption: handle ? { handle } : {},
+    contextWindowCompression: { slidingWindow: {} },
+  };
+}
+
+/** Conector real contra Gemini Live. */
+export function createGeminiConnector(o: {
+  apiKey: string;
+  model: string;
+  systemPrompt: string;
+  declarations: FunctionDeclaration[];
+}): LiveConnector {
+  const ai = new GoogleGenAI({ apiKey: o.apiKey });
+  return async (handle, cb) => {
+    const session = await ai.live.connect({
+      model: o.model,
+      config: buildLiveConfig(o.systemPrompt, handle, o.declarations),
+      callbacks: {
+        onmessage: (m) => cb.onmessage(m as unknown as LiveMessage),
+        onerror: (e) => cb.onerror?.(e),
+        onclose: () => cb.onclose?.(),
+      },
+    });
+    return {
+      sendAudio: (data) => session.sendRealtimeInput({ audio: { data, mimeType: "audio/pcm;rate=16000" } }),
+      sendText: (text) => session.sendClientContent({ turns: [{ role: "user", parts: [{ text }] }], turnComplete: true }),
+      sendToolResponse: (functionResponses) => session.sendToolResponse({ functionResponses }),
+      close: () => session.close(),
+    };
+  };
+}
+
+const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+export function createGeminiLiveBridgeFactory(opts: BridgeOptions): BridgeFactory {
+  const maxReintentos = opts.maxReintentos ?? 3;
+  const retryDelayMs = opts.retryDelayMs ?? 500;
+
+  return ({ sessionId, send }): VoiceBridge => {
+    let link: LiveLink | null = null;
+    let handle: string | null = null;
+    let closed = false;
+    let reconnecting = false;
+    let correoPendiente: ((c: string | null) => void) | null = null;
+    let textoCliente = "";
+    let textoPaula = "";
+    let deps: SessionDeps | null = null;
+    // Cola: garantiza orden de escritura en `mensajes` (CA-03.10).
+    let cola: Promise<unknown> = Promise.resolve();
+    const enCola = <T>(fn: () => Promise<T>): Promise<T> => {
+      const p = cola.then(fn, fn);
+      cola = p.catch(() => undefined);
+      return p;
+    };
+
+    const solicitarCorreo = (): Promise<string | null> =>
+      new Promise((resolve) => {
+        correoPendiente?.(null);
+        correoPendiente = resolve;
+        send({ type: "pedir_correo" });
+      });
+
+    const guardar = (m: MensajeGuardado) => enCola(async () => void (await deps?.guardar(m)));
+
+    const vaciarCliente = () => {
+      const t = textoCliente.trim();
+      textoCliente = "";
+      if (!t) return;
+      send({ type: "transcript", role: "user", text: t });
+      void guardar({ rol: "cliente", contenido: t });
+    };
+    const vaciarPaula = () => {
+      const t = textoPaula.trim();
+      textoPaula = "";
+      if (!t) return;
+      send({ type: "transcript", role: "paula", text: t });
+      void guardar({ rol: "paula", contenido: t });
+    };
+
+    /** Eventos al navegador: salen del servidor con datos de las tools, no del modelo (RN-04.15). */
+    async function emitirEventos(name: string, salida: unknown): Promise<void> {
+      const o = (salida ?? {}) as Record<string, unknown>;
+      if (name === "buscar_productos" && Array.isArray(o.resultados)) {
+        send({ type: "productos_sugeridos", productos: o.resultados });
+      } else if (
+        (name === "agregar_item" && o.agregado === true) ||
+        (name === "actualizar_item" && o.actualizado === true) ||
+        name === "ver_cotizacion"
+      ) {
+        send({ type: "cotizacion_actualizada", cotizacion: await deps!.ver() });
+      } else if (name === "finalizar_cotizacion" && o.finalizada === true && typeof o.url === "string") {
+        send({ type: "cotizacion_finalizada", url: o.url });
+      }
+    }
+
+    async function atenderTools(calls: NonNullable<LiveMessage["toolCall"]>["functionCalls"]): Promise<void> {
+      vaciarCliente();
+      const responses: { id?: string; name?: string; response: Record<string, unknown> }[] = [];
+      for (const fc of calls ?? []) {
+        const name = fc.name ?? "";
+        const salida = await deps!.ejecutar(name, fc.args ?? {});
+        void guardar({ rol: "tool", tool: name, datos: { args: fc.args, salida } });
+        await emitirEventos(name, salida);
+        responses.push({ id: fc.id, name, response: { output: salida } as Record<string, unknown> });
+      }
+      link?.sendToolResponse(responses);
+    }
+
+    function onMessage(from: LiveLink | null, m: LiveMessage): void {
+      if (closed || from !== link) return;
+      if (m.sessionResumptionUpdate?.resumable && m.sessionResumptionUpdate.newHandle) {
+        handle = m.sessionResumptionUpdate.newHandle;
+      }
+      if (m.goAway) void reconectar(true);
+      const sc = m.serverContent;
+      if (sc) {
+        for (const p of sc.modelTurn?.parts ?? []) {
+          if (p.inlineData?.data) send({ type: "audio", data: p.inlineData.data });
+        }
+        if (sc.inputTranscription?.text) textoCliente += sc.inputTranscription.text;
+        if (sc.outputTranscription?.text) {
+          vaciarCliente();
+          textoPaula += sc.outputTranscription.text;
+        }
+        if (sc.interrupted) {
+          send({ type: "interrupted" }); // RN-03.8
+          vaciarCliente();
+          vaciarPaula();
+        }
+        if (sc.turnComplete) {
+          vaciarCliente();
+          vaciarPaula();
+        }
+      }
+      if (m.toolCall?.functionCalls?.length) {
+        void atenderTools(m.toolCall.functionCalls).catch(() => send({ type: "error", message: "error_interno" }));
+      }
+    }
+
+    async function abrir(h: string | null): Promise<LiveLink> {
+      const cb: LiveCallbacks = {
+        onmessage: (m) => onMessage(nuevo, m),
+        onclose: () => {
+          if (!closed && nuevo === link) void reconectar(false);
+        },
+        onerror: () => undefined,
+      };
+      let nuevo: LiveLink | null = null;
+      nuevo = await opts.connect(h, cb);
+      const previo = link;
+      link = nuevo;
+      previo?.close();
+      return nuevo;
+    }
+
+    /** RN-03.12 (renovación transparente) y RN-03.18 (hasta 3 reintentos con reanudación). */
+    async function reconectar(renovacion: boolean): Promise<void> {
+      if (reconnecting || closed) return;
+      reconnecting = true;
+      try {
+        for (let i = 0; i < maxReintentos; i++) {
+          try {
+            await abrir(handle);
+            return;
+          } catch {
+            if (retryDelayMs > 0) await sleep(retryDelayMs);
+          }
+        }
+        if (renovacion && link) return; // la conexión vigente sigue viva; se reintentará con el siguiente aviso o corte
+        send({ type: "error", message: CONNECTION_LOST_MESSAGE });
+      } finally {
+        reconnecting = false;
+      }
+    }
+
+    // Arranque: Paula habla primero (RN-03.5).
+    void (async () => {
+      try {
+        deps = await opts.createDeps({
+          sessionId,
+          solicitarCorreo: () => solicitarCorreo(),
+        });
+        (await abrir(null)).sendText(SALUDO_INICIAL);
+      } catch {
+        send({ type: "error", message: CONNECTION_LOST_MESSAGE });
+      }
+    })();
+
+    return {
+      onClientMessage(msg: ClientMessage) {
+        if (msg.type === "audio") link?.sendAudio(msg.data);
+        else if (msg.type === "correo") {
+          const r = correoPendiente;
+          correoPendiente = null;
+          r?.(msg.correo);
+        }
+      },
+      async close() {
+        if (closed) return;
+        closed = true;
+        correoPendiente?.(null);
+        correoPendiente = null;
+        vaciarCliente();
+        vaciarPaula();
+        link?.close();
+        await cola;
+      },
+    };
+  };
+}
+
+export type { ServerMessage };
