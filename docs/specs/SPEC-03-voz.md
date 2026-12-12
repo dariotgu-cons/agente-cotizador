@@ -1,6 +1,6 @@
 # SPEC-03 Conversación por voz con Paula
 
-Estado: APROBADA (2026-12-10), actualizada 2026-12-11 (DEC-37 a DEC-40)
+Estado: APROBADA (2026-12-10), actualizada 2026-12-11 (DEC-36 a DEC-39)
 
 ## Objetivo
 Definir cómo habla, escucha y se comporta Paula en una sesión de voz en tiempo real desde la página web (Gemini Live). El armado de la cotización y sus tools se definen en SPEC-04.
@@ -39,13 +39,13 @@ Definir cómo habla, escucha y se comporta Paula en una sesión de voz en tiempo
 - **RN-03.18** Conexión perdida: reintento automático hasta 3 veces con reanudación; si falla, mensaje "Se perdió la conexión" y botón "Reintentar". El borrador no se pierde.
 - **RN-03.19** Toda la conversación (transcripción del cliente y de Paula, y llamadas a tools) se guarda en `mensajes` (SPEC-04).
 
-**Interacción en obra (DEC-37 a DEC-40)**
-- **RN-03.20** El micrófono empieza en modo "presionar para hablar": el cliente mantiene presionado el botón mientras habla y, al soltarlo, Paula procesa el turno. Un interruptor "Conversación continua" activa el micrófono abierto con detección de voz. La página recuerda la última elección en el dispositivo (DEC-37).
-- **RN-03.21** En conversación continua, Paula no responde ni se calla por ruido sin palabras reconocibles, como una máquina o un golpe. La sensibilidad de detección se ajusta con `umbral_voz` (DEC-37).
-- **RN-03.22** Señales sonoras cortas y de volumen bajo para: inicio de escucha, fin de turno, error de conexión y fin de sesión. Si Paula tarda más de 1.5 s en responder, suena un tono de "procesando". Las señales nunca reemplazan el texto en pantalla (DEC-40).
-- **RN-03.23** Si una tool tarda más de `espera_tool_ms`, Paula dice una frase corta de espera, como "un momento, reviso el precio", una sola vez por turno (DEC-40).
-- **RN-03.24** El botón "Prefiero escribir" está disponible en todo momento y abre un campo de texto dentro de la misma conversación. Lo escrito sigue el mismo flujo que la voz, y Paula responde en voz y en texto. Voz y texto se alternan sin reiniciar la sesión (DEC-39).
-- **RN-03.25** Paula entiende los términos regionales de los sinónimos de SPEC-01, incluidos los de El Salvador (por ejemplo "fierro" para varilla). Los términos se validan con el operador antes de la demo (DEC-40).
+**Interacción en obra (DEC-36 a DEC-39)**
+- **RN-03.20** El micrófono empieza en modo "presionar para hablar": el cliente mantiene presionado el botón mientras habla y, al soltarlo, Paula procesa el turno. Un interruptor "Conversación continua" activa el micrófono abierto con detección de voz. La página recuerda la última elección en el dispositivo (DEC-36).
+- **RN-03.21** En conversación continua, Paula no responde ni se calla por ruido sin palabras reconocibles, como una máquina o un golpe. La sensibilidad de detección se ajusta con `umbral_voz` (DEC-36).
+- **RN-03.22** Señales sonoras cortas y de volumen bajo para: inicio de escucha, fin de turno, error de conexión y fin de sesión. Si Paula tarda más de 1.5 s en responder, suena un tono de "procesando". Las señales nunca reemplazan el texto en pantalla (DEC-39).
+- **RN-03.23** Si una tool tarda más de `espera_tool_ms`, Paula dice una frase corta de espera, como "un momento, reviso el precio", una sola vez por turno (DEC-39).
+- **RN-03.24** El botón "Prefiero escribir" está disponible en todo momento y abre un campo de texto dentro de la misma conversación. Lo escrito sigue el mismo flujo que la voz, y Paula responde en voz y en texto. Voz y texto se alternan sin reiniciar la sesión (DEC-38).
+- **RN-03.25** Paula entiende los términos regionales de los sinónimos de SPEC-01, incluidos los de El Salvador (por ejemplo "fierro" para varilla). Los términos se validan con el operador antes de la demo (DEC-39).
 
 ## Parámetros
 | Nombre | Valor por defecto | Dónde vive |
@@ -55,7 +55,7 @@ Definir cómo habla, escucha y se comporta Paula en una sesión de voz en tiempo
 | `duracion_max_min` | 15 | tabla `configuracion` |
 | `sesiones_por_ip_hora` | 5 | tabla `configuracion` |
 | `sesiones_simultaneas` | 3 | tabla `configuracion` |
-| `modo_microfono_defecto` | presionar | tabla `configuracion` (DEC-37) |
+| `modo_microfono_defecto` | presionar | tabla `configuracion` (DEC-36) |
 | `espera_tool_ms` | 1500 | tabla `configuracion` (RN-03.23) |
 | `GEMINI_LIVE_MODEL` | `gemini-3.1-flash-live-preview` | variable de entorno |
 
