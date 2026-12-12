@@ -6,7 +6,7 @@ function catalogo(): ProductoCatalogo[] {
   return loadCatalogo().map((p) => ({
     sku: p.sku, nombre: p.nombre, descripcion: p.descripcion, categoria: p.categoria, unidad: p.unidad,
     precio_base: p.precio_base, cantidad_minima: p.cantidad_minima, multiplo: p.multiplo,
-    permite_decimal: p.permite_decimal, sinonimos: p.sinonimos, activo: true,
+    permite_decimal: p.permite_decimal, sinonimos: p.sinonimos, alias: p.alias, activo: true,
     imagen_url: p.imagen_url, existencia: p.existencia, existencia_minima: p.existencia_minima,
   }));
 }
@@ -63,6 +63,29 @@ describe("buscar_productos", () => {
   it("RN-06.12 la salida nunca incluye existencia", async () => {
     const txt = JSON.stringify(await setup().buscar("cemento"));
     expect(txt).not.toContain("existencia");
+  });
+  it("RN-01.13 alias regional: grava -> BLO-005 con coincidio_alias, con y sin acentos", async () => {
+    const s = setup((d) => { const p = d.find((x) => x.sku === "BLO-005")!; p.sinonimos = []; });
+    const r = await s.buscar("Grava");
+    expect(r.resultados[0]!.sku).toBe("BLO-005");
+    expect(r.resultados[0]!.nombre).toBe("Piedra triturada 3/4");
+    expect(r.resultados[0]!.coincidio_alias).toBe("grava");
+    const a = await s.buscar("PIEDRÍN"), b = await s.buscar("piedrin");
+    expect(a.resultados[0]!.sku).toBe("BLO-005");
+    expect(a).toEqual(b);
+    expect(a.resultados[0]!.coincidio_alias).toBe("piedrín");
+  });
+  it("RN-01.13 sin alias coincidente no hay coincidio_alias; no filtra existencia", async () => {
+    const r = await setup().buscar("cemento gris");
+    expect(r.resultados[0]!.sku).toBe("CEM-001");
+    expect(JSON.stringify(r)).not.toContain("existencia");
+    const g = await setup((d) => { d.find((x) => x.sku === "BLO-005")!.sinonimos = []; }).buscar("ripio");
+    expect(JSON.stringify(g)).not.toContain("existencia");
+    expect(JSON.stringify(g)).toContain("coincidio_alias");
+  });
+  it("RN-01.13 el precio del resultado sigue siendo precio_base del catálogo", async () => {
+    const r = await setup((d) => { d.find((x) => x.sku === "BLO-005")!.sinonimos = []; }).buscar("grava");
+    expect(r.resultados[0]!.precio_unitario).toBe("26.50");
   });
   it("filtra por categoría y valida entrada con Zod", async () => {
     const s = setup();

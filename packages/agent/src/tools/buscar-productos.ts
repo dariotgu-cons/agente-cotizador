@@ -13,6 +13,8 @@ export interface ProductoCatalogo {
   multiplo: string;
   permite_decimal: boolean;
   sinonimos: string[];
+  /** Nombres regionales alternativos (RN-01.13). */
+  alias: string[];
   activo: boolean;
   imagen_url: string | null;
   existencia: string;
@@ -56,7 +58,7 @@ export function normalizar(s: string): string {
 
 function puntuar(p: ProductoCatalogo, q: string, tokens: string[]): number {
   const nombre = normalizar(p.nombre);
-  const sin = p.sinonimos.map(normalizar);
+  const sin = [...p.sinonimos, ...p.alias].map(normalizar);
   const cat = normalizar(p.categoria);
   if (sin.includes(q)) return 100;
   if (nombre.startsWith(q)) return 90;
@@ -65,6 +67,12 @@ function puntuar(p: ProductoCatalogo, q: string, tokens: string[]): number {
   if (cat.includes(q)) return 40;
   const todo = [nombre, cat, ...sin].join(" | ");
   return tokens.every((t) => todo.includes(t)) ? 30 : 0;
+}
+
+/** Alias (texto original) que coincide con la consulta, solo si el nombre no la contiene ya (RN-01.13). */
+function coincidenciaAlias(p: ProductoCatalogo, q: string): string | undefined {
+  if (normalizar(p.nombre).includes(q)) return undefined;
+  return p.alias.find((a) => normalizar(a) === q) ?? p.alias.find((a) => normalizar(a).includes(q));
 }
 
 export interface ResultadoProducto {
@@ -79,6 +87,8 @@ export interface ResultadoProducto {
   permite_decimal: boolean;
   imagen_url: string | null;
   estado_inventario: EstadoInventario;
+  /** Alias regional que coincidio con la consulta (RN-01.13). */
+  coincidio_alias?: string;
 }
 
 export interface BuscarProductosOutput {
@@ -100,7 +110,9 @@ export async function buscarProductos(deps: BuscarProductosDeps, raw: unknown): 
     .filter((x) => x.score > 0)
     .sort((a, b) => b.score - a.score || a.p.sku.localeCompare(b.p.sku))
     .slice(0, deps.maxResultados)
-    .map(({ p }): ResultadoProducto => ({
+    .map(({ p }): ResultadoProducto => {
+      const alias = coincidenciaAlias(p, q);
+      return {
       sku: p.sku,
       nombre: p.nombre,
       descripcion: p.descripcion,
@@ -112,7 +124,9 @@ export async function buscarProductos(deps: BuscarProductosDeps, raw: unknown): 
       permite_decimal: p.permite_decimal,
       imagen_url: p.imagen_url,
       estado_inventario: estadoInventario(p.existencia, p.existencia_minima), // RN-06.12: sin existencia
-    }));
+      ...(alias ? { coincidio_alias: alias } : {}),
+      };
+    });
 
   return { resultados, categorias_disponibles: categorias };
 }

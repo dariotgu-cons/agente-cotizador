@@ -18,6 +18,7 @@ Definir los productos que Paula puede cotizar y cómo los encuentra cuando el cl
 - **RN-01.10** El catálogo se edita en el panel de administración (SPEC-07); los cambios se ven en la siguiente búsqueda, sin caché.
 - **RN-01.11** Las existencias y cómo afectan la cotización se definen en SPEC-06 (inventario).
 - **RN-01.12** Cada producto tiene una imagen principal (`imagen_url`), guardada en el bucket público `productos` de Supabase Storage. Sin imagen, se muestra una imagen genérica de su categoría. La imagen no se envía al modelo: el servidor la manda al navegador cuando el producto se menciona o se agrega (DEC-21).
+- **RN-01.13** Cada producto tiene `alias`: nombres regionales alternativos según el país (ej. "grava", "piedrín", "ripio" para "Piedra triturada 3/4"). La búsqueda los compara igual que el nombre (sin mayúsculas ni acentos) y, si el hallazgo es por alias, devuelve `coincidio_alias`. Paula usa el término del cliente, aclara el nombre oficial una sola vez y nunca inventa equivalencias que no estén en los alias (DEC-33). Difiere de `sinonimos` en que es vocabulario regional configurable. Se edita en el panel (FASE-3).
 
 ## Parámetros
 | Nombre | Valor por defecto | Dónde vive |
@@ -39,6 +40,7 @@ Definir los productos que Paula puede cotizar y cómo los encuentra cuando el cl
 | `multiplo` | numeric | sí (1) | 1 |
 | `permite_decimal` | booleano | sí (false) | false |
 | `sinonimos` | lista de texto | no | cemento, bolsa de cemento |
+| `alias` | lista de texto | no | grava, piedrín, ripio |
 | `activo` | booleano | sí (true) | true |
 | `imagen_url` | texto | no | .../productos/CEM-001.webp |
 

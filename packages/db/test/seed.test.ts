@@ -12,6 +12,11 @@ describe("seed T-1.2", () => {
     expect(cat.every((p) => p.sinonimos.length > 0)).toBe(true);
   });
 
+  it("RN-01.13: todos los productos tienen alias regionales", () => {
+    expect(cat.every((p) => p.alias.length > 0)).toBe(true);
+    expect(cat.find((p) => p.sku === "BLO-005")!.alias).toContain("grava");
+  });
+
   it("existencias: 25 disponibles, 3 bajo, 2 agotados (SPEC-06)", () => {
     const c = { disponible: 0, bajo: 0, agotado: 0 };
     for (const p of cat) c[estadoInventario(p.existencia, p.existencia_minima)]++;

@@ -22,6 +22,7 @@ for (const p of catalogo) {
     multiplo: p.multiplo,
     permiteDecimal: p.permite_decimal,
     sinonimos: p.sinonimos,
+    alias: p.alias,
     activo: true,
     imagenUrl: p.imagen_url,
     existencia: p.existencia,
