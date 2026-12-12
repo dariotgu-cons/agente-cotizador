@@ -40,4 +40,9 @@ describe("seed T-1.2", () => {
       "sesion_horas", "max_intentos_login", "bloqueo_minutos", "max_imagen_mb"]) expect(CONFIG).toHaveProperty(k);
     expect(CONFIG.contacto_correo).toMatch(/@yopmail\.com$/);
   });
+
+  it("parámetros nuevos de SPEC-03 (DEC-36, RN-03.23)", () => {
+    expect(CONFIG.modo_microfono_defecto).toBe("presionar");
+    expect(CONFIG.espera_tool_ms).toBe("1500");
+  });
 });
