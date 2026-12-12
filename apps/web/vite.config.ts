@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { defineConfig } from "vite";
 
 const target = `http://localhost:${process.env.PORT ?? 3000}`;
-const pages = ["index.html", "admin.html"].filter((f) => existsSync(resolve(__dirname, f)));
+const pages = ["index.html", "admin.html"].filter((f) => existsSync(resolve(import.meta.dirname, f)));
 
 export default defineConfig({
   server: {
@@ -16,6 +16,6 @@ export default defineConfig({
     },
   },
   build: {
-    rollupOptions: { input: pages.map((f) => resolve(__dirname, f)) },
+    rollupOptions: { input: pages.map((f) => resolve(import.meta.dirname, f)) },
   },
 });
