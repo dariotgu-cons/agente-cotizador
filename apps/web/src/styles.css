@@ -11,62 +11,60 @@
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.4 system-ui, sans-serif; overflow-x: hidden; }
-.app { min-height: 100dvh; display: flex; flex-direction: column; }
-.principal { flex: 1; padding: 16px 16px 120px; max-width: 100%; }
-.cabecera h1 { margin: 0; font-size: 1.6rem; }
-.marca { margin: 0; color: var(--muted); }
-.voz { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 24px 0; text-align: center; }
-.orbe { width: 96px; height: 96px; border-radius: 50%; background: var(--muted); transition: background .2s; }
+.app { height: 100dvh; display: flex; flex-direction: column; max-width: 640px; margin: 0 auto; }
+.cabecera { display: flex; align-items: center; gap: 16px; padding: 12px 16px; }
+.cabecera h1 { margin: 0; font-size: 1.2rem; }
+.marca { color: var(--muted); font-size: .85rem; font-weight: 400; }
+.orbe { width: 40px; height: 40px; flex: none; border-radius: 50%; background: var(--muted); transition: background .2s; }
 .orbe[data-estado="conectando"] { background: var(--warn); }
 .orbe[data-estado="escuchando"] { background: var(--ok); animation: pulso 1.6s ease-in-out infinite; }
 .orbe[data-estado="hablando"] { background: var(--brand); animation: pulso .8s ease-in-out infinite; }
 .orbe[data-estado="error"] { background: #b42318; }
 @keyframes pulso { 50% { transform: scale(1.12); } }
 .estado { margin: 0; font-weight: 600; }
-.aviso, .mensaje, .ayuda { margin: 0; color: var(--muted); font-size: .9rem; max-width: 32ch; }
+/* Solo esta zona se desplaza: la barra con el total y los botones queda siempre a la vista (RN-04.11) */
+.contenido { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 0 16px 16px; display: flex; flex-direction: column; gap: 12px; }
+.contenido > * { flex: none; }
+.aviso, .mensaje, .ayuda { margin: 0; color: var(--muted); font-size: .9rem; }
 .mensaje { color: #b42318; }
-.ayuda { text-align: left; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px 16px; }
+.ayuda { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px 16px; }
+.barra { flex: none; display: flex; flex-direction: column; gap: 8px; background: var(--card); border-top: 1px solid var(--line); box-shadow: 0 -4px 16px rgba(0,0,0,.08); padding: 8px 16px calc(8px + env(safe-area-inset-bottom)); }
+.barra__acciones { display: flex; gap: 8px; }
+.barra__acciones .btn { flex: 1; padding: 0 8px; }
+.barra__acciones:not(:has(> :not([hidden]))) { display: none; }
+.total { margin: 0; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-weight: 700; }
+.total strong { font-size: 1.6rem; }
 .btn { min-height: 48px; padding: 0 24px; border-radius: 24px; border: 0; font: inherit; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; cursor: pointer; }
 .btn--primario { background: var(--brand); color: var(--brand-ink); }
 .btn--secundario { background: transparent; color: var(--ink); border: 1px solid var(--line); }
 /* Presionar para hablar (RN-03.20): sin scroll, selección ni menú al mantener el dedo */
-.ptt { width: 100%; max-width: 320px; min-height: 72px; border-radius: 36px; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.ptt { width: 100%; min-height: 72px; border-radius: 36px; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .ptt[aria-pressed="true"] { background: var(--ok); transform: scale(1.04); }
-.modo { min-height: 48px; display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.modo { min-height: 48px; display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; }
 .modo input { width: 24px; height: 24px; accent-color: var(--brand); }
 .orbe[data-reposo="true"] { animation: none !important; }
 [hidden] { display: none !important; }
 
-.correo, .escribir, .confirmacion { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
-.escribir, .confirmacion { margin-top: 12px; }
-.confirmacion { scroll-margin-bottom: 120px; }
+.correo, .confirmacion { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.escribir { display: flex; gap: 8px; }
+.escribir .campo { flex: 1; min-width: 0; }
+.escribir .btn { padding: 0 16px; }
 .campo { min-height: 48px; font: inherit; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; width: 100%; }
 ::placeholder { color: var(--muted); opacity: 1; }
 
-.mensajes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; max-height: 40dvh; overflow-y: auto; }
-.burbuja { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; max-width: 90%; overflow-wrap: anywhere; }
-.burbuja--user { align-self: flex-end; }
-.burbuja--paula { align-self: flex-start; }
-
 .resumen { list-style: none; margin: 0; padding: 0; }
 .resumen li { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.resumen li > span:last-child { white-space: nowrap; }
 .resumen .resumen__total { font-weight: 700; border-bottom: 0; }
 .correo__error { margin: 0; color: #b42318; font-size: .9rem; }
 
-.tarjetas { list-style: none; margin: 16px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.tarjetas { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .tarjeta { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 8px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .tarjeta__img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 6px; background: var(--line); display: block; }
 .tarjeta__nombre { font-size: .8rem; font-weight: 600; overflow-wrap: anywhere; }
 .tarjeta__precio { font-size: .8rem; color: var(--muted); }
 
-.hoja { position: fixed; left: 0; right: 0; bottom: 0; background: var(--card); border-top: 1px solid var(--line); border-radius: 16px 16px 0 0; box-shadow: 0 -4px 16px rgba(0,0,0,.08); max-height: 80dvh; display: flex; flex-direction: column; }
-.hoja__cabeza { all: unset; box-sizing: border-box; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 18px 16px 12px; position: relative; min-height: 56px; }
-.hoja__asa { position: absolute; top: 6px; left: 50%; width: 36px; height: 4px; margin-left: -18px; border-radius: 2px; background: var(--line); }
-.hoja__titulo { font-weight: 700; }
-.hoja__total strong { font-size: 1.15rem; }
-.hoja__total small { color: var(--muted); }
-.hoja__cuerpo { display: none; overflow-y: auto; overflow-x: hidden; padding: 0 16px 16px; }
-.hoja[data-abierta="true"] .hoja__cuerpo { display: block; }
+.cotizacion h2 { margin: 0 0 8px; font-size: 1.1rem; }
 .vacia { color: var(--muted); margin: 0; }
 .lineas { list-style: none; margin: 0; padding: 0; }
 .linea { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; gap: 8px; align-items: start; padding: 8px 0; border-bottom: 1px solid var(--line); transition: background .4s; }
@@ -82,13 +80,3 @@ html, body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.4
 .desglose { margin: 8px 0 0; }
 .desglose div { display: flex; justify-content: space-between; padding: 2px 0; }
 .desglose dt, .desglose dd { margin: 0; }
-
-/* Computadora: cotización en columna a la derecha (RN-04.9) */
-@media (min-width: 900px) {
-  .app { flex-direction: row; }
-  .principal { flex: 1; padding-bottom: 16px; }
-  .hoja { position: sticky; top: 0; align-self: flex-start; width: 380px; height: 100dvh; max-height: none; border-radius: 0; border-top: 0; border-left: 1px solid var(--line); box-shadow: none; }
-  .hoja__cabeza { cursor: default; }
-  .hoja__asa { display: none; }
-  .hoja__cuerpo { display: block; flex: 1; }
-}

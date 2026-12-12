@@ -3,21 +3,20 @@ import { DEFAULT_MIC_MODE, loadMicMode, saveMicMode, type MicMode } from "./audi
 import { VoiceClient, type ServerEvent } from "./ws.js";
 import {
   type CotizacionVista,
-  type MensajeVista,
   type UiState,
   ESTADO_TEXTO,
   RESALTE_MS,
   TEXTO_CONFIRMAR,
   TEXTO_PRESIONAR,
   TEXTO_SOLO_TEXTO,
-  agregarMensaje,
   esRechazo,
   esCorreoValido,
   lineasCambiadas,
+  modoDesdeCasilla,
   parseCotizacion,
   parseTarjetas,
 } from "./ui/model.js";
-import { renderLineas, renderMensajes, renderResumen, renderTarjetas, renderTotales } from "./ui/render.js";
+import { renderLineas, renderResumen, renderTarjetas, renderTotales } from "./ui/render.js";
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
 
@@ -30,14 +29,13 @@ const el = {
   hablar: $("btn-hablar"),
   ptt: $<HTMLButtonElement>("btn-ptt"),
   modo: $("modo"),
-  continua: $<HTMLInputElement>("chk-continua"),
+  presionar: $<HTMLInputElement>("chk-presionar"),
   reintentar: $("btn-reintentar"),
   terminar: $("btn-terminar"),
   ver: $("btn-ver") as unknown as HTMLAnchorElement,
   escribir: $("btn-escribir"),
   formTexto: $<HTMLFormElement>("form-texto"),
   texto: $<HTMLInputElement>("texto"),
-  mensajes: $("mensajes"),
   confirmacion: $("confirmacion"),
   resumen: $("resumen"),
   confirmar: $("btn-confirmar"),
@@ -45,8 +43,6 @@ const el = {
   correo: $<HTMLInputElement>("correo"),
   correoError: $("correo-error"),
   tarjetas: $("tarjetas"),
-  hoja: $("hoja"),
-  hojaToggle: $("hoja-toggle"),
   total: $("total"),
   vacia: $("vacia"),
   lineas: $("lineas"),
@@ -59,7 +55,6 @@ let correoGuardado: string | null = null;
 let terminando = false;
 let resalteTimer: ReturnType<typeof setTimeout> | undefined;
 let hablandoTimer: ReturnType<typeof setTimeout> | undefined;
-let mensajes: MensajeVista[] = [];
 let escribiendo = false;
 let porConfirmar = false;
 
@@ -93,14 +88,14 @@ function esperarFinDeAudio(): void {
   }, 400);
 }
 
-/** Botón, interruptor y texto según el modo de micrófono (RN-03.20). */
+/** Botón, casilla y texto según el modo de micrófono (RN-03.20). */
 function pintarMicrofono(): void {
   const modo: MicMode = client?.mode ?? loadMicMode() ?? DEFAULT_MIC_MODE;
   const sinMic = client?.micError != null;
   const enSesion = estadoActual === "escuchando" || estadoActual === "hablando";
   const conBoton = enSesion && !sinMic && modo === "presionar" && client?.ready === true;
   const presionado = client?.pressed === true;
-  el.continua.checked = modo === "continua";
+  el.presionar.checked = modo === "presionar";
   el.modo.hidden = sinMic || estadoActual === "error" || estadoActual === "fin";
   el.ptt.hidden = !conBoton;
   el.ptt.setAttribute("aria-pressed", String(presionado));
@@ -159,9 +154,7 @@ function onEvent(e: ServerEvent): void {
       esperarFinDeAudio();
       break;
     case "transcript":
-      mensajes = agregarMensaje(mensajes, e);
-      el.mensajes.innerHTML = renderMensajes(mensajes);
-      el.mensajes.scrollTop = el.mensajes.scrollHeight;
+      // la conversación no se muestra (RN-03.24); solo sirve para retirar la confirmación
       if (e.role === "user" && typeof e.text === "string" && esRechazo(e.text)) {
         porConfirmar = false;
         pintarConfirmacion();
@@ -172,12 +165,14 @@ function onEvent(e: ServerEvent): void {
       break;
     case "productos_sugeridos":
       el.tarjetas.innerHTML = renderTarjetas(parseTarjetas(e.productos));
+      el.tarjetas.scrollIntoView({ block: "nearest" });
       break;
     case "cotizacion_actualizada": {
       const next = parseCotizacion(e.cotizacion);
       const cambiadas = new Set(lineasCambiadas(cotizacion, next));
       cotizacion = next;
       pintarCotizacion(cambiadas);
+      el.lineas.querySelector(".linea--resaltada")?.scrollIntoView({ block: "nearest" });
       porConfirmar = e.confirmar === true;
       pintarConfirmacion();
       clearTimeout(resalteTimer);
@@ -186,6 +181,7 @@ function onEvent(e: ServerEvent): void {
     }
     case "pedir_correo":
       el.formCorreo.hidden = false;
+      el.formCorreo.scrollIntoView({ block: "nearest" });
       el.correo.focus();
       break;
     case "cotizacion_finalizada":
@@ -217,8 +213,6 @@ async function iniciar(): Promise<void> {
   el.ayudaMic.hidden = true;
   terminando = false;
   porConfirmar = false;
-  mensajes = [];
-  el.mensajes.innerHTML = "";
   setEstado("conectando");
   // Se pide el token y se arma /ws?token= (T-2.1). player.init() corre dentro de client.start(), aún en el gesto del usuario.
   let token: string;
@@ -264,8 +258,8 @@ function seguirPorTexto(error: Error): void {
 el.hablar.addEventListener("click", () => void iniciar());
 el.reintentar.addEventListener("click", () => void iniciar());
 el.terminar.addEventListener("click", finalizar);
-el.continua.addEventListener("change", () => {
-  const modo: MicMode = el.continua.checked ? "continua" : "presionar";
+el.presionar.addEventListener("change", () => {
+  const modo = modoDesdeCasilla(el.presionar.checked);
   if (client) client.setMode(modo);
   else saveMicMode(modo);
   pintarMicrofono();
@@ -289,11 +283,6 @@ el.ptt.addEventListener("keyup", (ev) => {
 el.ptt.addEventListener("contextmenu", (ev) => ev.preventDefault());
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) soltar();
-});
-el.hojaToggle.addEventListener("click", () => {
-  const abierta = el.hoja.dataset.abierta !== "true";
-  el.hoja.dataset.abierta = String(abierta);
-  el.hojaToggle.setAttribute("aria-expanded", String(abierta));
 });
 el.escribir.addEventListener("click", () => {
   escribiendo = !escribiendo;

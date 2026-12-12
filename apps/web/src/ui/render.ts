@@ -1,6 +1,5 @@
 import {
   type CotizacionVista,
-  type MensajeVista,
   type TarjetaVista,
   etiquetaDescuento,
   formatCantidad,
@@ -47,7 +46,7 @@ export function renderLineas(cot: CotizacionVista, resaltadas: ReadonlySet<strin
     .join("");
 }
 
-/** Subtotal e IVA (al expandir) y total (siempre visible, RN-04.11). */
+/** Subtotal, IVA y total (el total siempre visible, RN-04.11). */
 export function renderTotales(cot: CotizacionVista): { desglose: string; total: string } {
   return {
     desglose:
@@ -55,16 +54,6 @@ export function renderTotales(cot: CotizacionVista): { desglose: string; total: 
       `<div><dt>IVA</dt><dd>${esc(formatMoney(cot.iva))}</dd></div>`,
     total: esc(formatMoney(cot.total)),
   };
-}
-
-/** Transcripción de la conversación (RN-03.24). */
-export function renderMensajes(mensajes: MensajeVista[]): string {
-  return mensajes
-    .map(
-      (m) =>
-        `<li class="burbuja burbuja--${m.role}"><strong>${m.role === "paula" ? "Paula" : "Tú"}:</strong> ${esc(m.text)}</li>`,
-    )
-    .join("");
 }
 
 /** Mismo resumen que lee Paula antes de finalizar: líneas y total con IVA (RN-04.18). */
