@@ -82,6 +82,11 @@ export class VoiceClient {
     this.opts.onEvent?.(event);
   }
 
+  /** Envía el correo escrito en pantalla (RN-03.15). */
+  sendCorreo(correo: string): void {
+    if (this.socket?.readyState === WebSocket.OPEN) this.socket.send(JSON.stringify({ type: "correo", correo }));
+  }
+
   stop(): void {
     this.releaseMic();
     this.socket?.send(JSON.stringify({ type: "end" }));
