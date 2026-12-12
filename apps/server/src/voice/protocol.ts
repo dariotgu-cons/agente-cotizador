@@ -38,4 +38,6 @@ export interface VoiceBridge {
 export type BridgeFactory = (ctx: {
   sessionId: string;
   send: (msg: ServerMessage) => void;
+  /** Cierra el WebSocket del cliente (límites de silencio y duración, RN-03.11/12). */
+  close?: (motivo: string) => void;
 }) => VoiceBridge;

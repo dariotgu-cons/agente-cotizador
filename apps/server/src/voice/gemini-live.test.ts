@@ -1,3 +1,4 @@
+import { escalarAHumano } from "@paula/agent";
 import { describe, expect, it, vi } from "vitest";
 import {
   buildLiveConfig,
@@ -27,7 +28,13 @@ class FakeLink implements LiveLink {
   }
 }
 
-function setup(over: { ejecutar?: (n: string, a: unknown) => Promise<unknown>; connectFails?: number } = {}) {
+function setup(
+  over: {
+    ejecutar?: (n: string, a: unknown) => Promise<unknown>;
+    connectFails?: number;
+    limits?: { silencio_seg: number; duracion_max_min: number };
+  } = {},
+) {
   const links: { link: FakeLink; cb: LiveCallbacks; handle: string | null }[] = [];
   let fails = over.connectFails ?? 0;
   const sent: ServerMessage[] = [];
@@ -55,10 +62,12 @@ function setup(over: { ejecutar?: (n: string, a: unknown) => Promise<unknown>; c
       },
     }),
     retryDelayMs: 0,
+    getLimits: over.limits ? async () => over.limits! : undefined,
   });
-  const bridge = factory({ sessionId: "s1", send: (m) => sent.push(m) });
+  const closes: string[] = [];
+  const bridge = factory({ sessionId: "s1", send: (m) => sent.push(m), close: (m) => closes.push(m) });
   const msg = (m: LiveMessage) => links.at(-1)!.cb.onmessage(m);
-  return { bridge, links, sent, saved, msg };
+  return { bridge, links, sent, saved, msg, closes };
 }
 const tick = () => new Promise((r) => setTimeout(r, 5));
 
@@ -190,3 +199,112 @@ describe("puente Gemini Live", () => {
 });
 
 void vi;
+
+describe("silencios y duración (RN-03.11, RN-03.12)", () => {
+  const paulaTermina = (s: ReturnType<typeof setup>) => s.msg({ serverContent: { turnComplete: true } });
+
+  it("CA-03.4: 10 s de silencio -> pregunta si sigue; tras 2 avisos sin respuesta, se despide y cierra", async () => {
+    vi.useFakeTimers();
+    try {
+      const s = setup({ limits: { silencio_seg: 10, duracion_max_min: 15 } });
+      await vi.advanceTimersByTimeAsync(5);
+      paulaTermina(s);
+      await vi.advanceTimersByTimeAsync(9_000);
+      expect(s.links[0]!.link.texts.length).toBe(1);
+      await vi.advanceTimersByTimeAsync(1_500);
+      expect(s.links[0]!.link.texts.length).toBe(2);
+      paulaTermina(s);
+      await vi.advanceTimersByTimeAsync(10_500);
+      expect(s.links[0]!.link.texts.length).toBe(3);
+      paulaTermina(s);
+      await vi.advanceTimersByTimeAsync(10_500);
+      expect(s.links[0]!.link.texts.length).toBe(4); // despedida
+      expect(s.closes).toEqual([]);
+      paulaTermina(s);
+      await vi.advanceTimersByTimeAsync(10);
+      expect(s.sent).toContainEqual({ type: "fin", motivo: "silencio" });
+      expect(s.closes).toEqual(["silencio"]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("la voz del cliente reinicia el conteo de avisos", async () => {
+    vi.useFakeTimers();
+    try {
+      const s = setup({ limits: { silencio_seg: 10, duracion_max_min: 15 } });
+      await vi.advanceTimersByTimeAsync(5);
+      paulaTermina(s);
+      await vi.advanceTimersByTimeAsync(10_500);
+      expect(s.links[0]!.link.texts.length).toBe(2);
+      s.msg({ serverContent: { inputTranscription: { text: "sí, aquí estoy" } } });
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(s.links[0]!.link.texts.length).toBe(2);
+      paulaTermina(s);
+      await vi.advanceTimersByTimeAsync(10_500);
+      expect(s.links[0]!.link.texts.length).toBe(3);
+      expect(s.closes).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("CA-03.5: a los 14 min propone finalizar; a los 15 min la sesión se cierra", async () => {
+    vi.useFakeTimers();
+    try {
+      const s = setup({ limits: { silencio_seg: 100000, duracion_max_min: 15 } });
+      await vi.advanceTimersByTimeAsync(5);
+      await vi.advanceTimersByTimeAsync(14 * 60_000);
+      expect(s.links[0]!.link.texts.length).toBe(2);
+      expect(s.links[0]!.link.texts[1]).toMatch(/finaliz/i);
+      expect(s.closes).toEqual([]);
+      await vi.advanceTimersByTimeAsync(60_000 + 10_000);
+      expect(s.sent).toContainEqual({ type: "fin", motivo: "duracion_maxima" });
+      expect(s.closes).toEqual(["duracion_maxima"]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("close cancela los temporizadores", async () => {
+    vi.useFakeTimers();
+    try {
+      const s = setup({ limits: { silencio_seg: 10, duracion_max_min: 1 } });
+      await vi.advanceTimersByTimeAsync(5);
+      await s.bridge.close("x");
+      await vi.advanceTimersByTimeAsync(120_000);
+      expect(s.closes).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe("CA-03.8: corte de red", () => {
+  it("el corte con handle reabre con reanudación sin avisar al cliente", async () => {
+    const s = setup();
+    await tick();
+    s.msg({ sessionResumptionUpdate: { resumable: true, newHandle: "H1" } });
+    s.links[0]!.cb.onclose?.();
+    await tick();
+    expect(s.links[1]!.handle).toBe("H1");
+    expect(s.sent.find((m) => m.type === "error")).toBeUndefined();
+  });
+});
+
+describe("CA-03.9: escalamiento a nivel puente", () => {
+  it("la tool call escalar_a_humano ejecuta la tool real y la conversación queda escalada", async () => {
+    const escaladas: string[] = [];
+    const deps = {
+      conversacionId: "c1",
+      cotizaciones: { marcarEscalada: async (_c: string, m: string) => void escaladas.push(m) },
+    } as unknown as Parameters<typeof escalarAHumano>[0];
+    const s = setup({ ejecutar: async (name, args) => (name === "escalar_a_humano" ? escalarAHumano(deps, args) : {}) });
+    await tick();
+    s.msg({ toolCall: { functionCalls: [{ id: "e1", name: "escalar_a_humano", args: { motivo: "pidió hablar con una persona" } }] } });
+    await tick();
+    expect(escaladas).toEqual(["pidió hablar con una persona"]);
+    expect(s.links[0]!.link.responses).toEqual([{ id: "e1", name: "escalar_a_humano", response: { output: { escalada: true } } }]);
+    expect(s.saved.find((m) => m.tool === "escalar_a_humano")).toBeDefined();
+  });
+});

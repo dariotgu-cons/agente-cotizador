@@ -5,15 +5,45 @@ import {
   ejecutarTool, functionDeclarations, leerCorreoValido, verCotizacion, type ToolDeps,
 } from "@paula/agent";
 import type { Config } from "../config.js";
-import { createGeminiConnector, createGeminiLiveBridgeFactory } from "./gemini-live.js";
+import { DEFAULT_VOICE_LIMITS, createGeminiConnector, createGeminiLiveBridgeFactory } from "./gemini-live.js";
 import type { BridgeFactory } from "./protocol.js";
+import { DEFAULT_LIMITS, type SessionLimits } from "./sessions.js";
 
 /** YYYY-MM-DD en America/El_Salvador. */
 const hoy = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/El_Salvador" }).format(new Date());
 
-export function createProductionBridgeFactory(config: Config): BridgeFactory {
+const num = (v: string | undefined, d: number) => {
+  const n = Number(v);
+  return Number.isFinite(n) && n > 0 ? n : d;
+};
+
+/** Cableado de producción: puente de voz y límites leídos de `configuracion` (RN-03.11, RN-03.12, RN-03.13). */
+export function createProductionRuntime(config: Config): {
+  createBridge: BridgeFactory;
+  getSessionLimits: () => Promise<SessionLimits>;
+} {
   const { db } = createDb(config.DATABASE_URL);
+  return {
+    createBridge: buildBridgeFactory(config, db),
+    getSessionLimits: async () => {
+      const cfg = await cargarConfig(db);
+      return {
+        sesiones_por_ip_hora: num(cfg.sesiones_por_ip_hora, DEFAULT_LIMITS.sesiones_por_ip_hora),
+        sesiones_simultaneas: num(cfg.sesiones_simultaneas, DEFAULT_LIMITS.sesiones_simultaneas),
+      };
+    },
+  };
+}
+
+function buildBridgeFactory(config: Config, db: ReturnType<typeof createDb>["db"]): BridgeFactory {
   return createGeminiLiveBridgeFactory({
+    getLimits: async () => {
+      const cfg = await cargarConfig(db);
+      return {
+        silencio_seg: num(cfg.silencio_seg, DEFAULT_VOICE_LIMITS.silencio_seg),
+        duracion_max_min: num(cfg.duracion_max_min, DEFAULT_VOICE_LIMITS.duracion_max_min),
+      };
+    },
     connect: async (handle, cb) => {
       const cfg = await cargarConfig(db);
       const connector = createGeminiConnector({
