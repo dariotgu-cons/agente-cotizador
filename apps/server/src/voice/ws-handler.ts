@@ -7,10 +7,15 @@ import {
   CLOSE_NORMAL,
   clientMessageSchema,
   type BridgeFactory,
+  type ModoMicrofono,
   type ServerMessage,
 } from "./protocol.js";
 
-export function wsRoutes(store: SessionStore, createBridge?: BridgeFactory) {
+export function wsRoutes(
+  store: SessionStore,
+  createBridge?: BridgeFactory,
+  getModoMicrofono: () => Promise<ModoMicrofono> = async () => "presionar",
+) {
   return async (app: FastifyInstance): Promise<void> => {
     await app.register(websocket);
     app.get(
@@ -58,7 +63,9 @@ export function wsRoutes(store: SessionStore, createBridge?: BridgeFactory) {
           store.release(token);
           void bridge?.close("cliente_desconectado");
         });
-        send({ type: "ready" });
+        void getModoMicrofono()
+          .catch((): ModoMicrofono => "presionar")
+          .then((modo_microfono) => send({ type: "ready", modo_microfono }));
       },
     );
   };

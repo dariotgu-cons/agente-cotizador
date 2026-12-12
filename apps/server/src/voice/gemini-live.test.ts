@@ -6,10 +6,19 @@ import {
   type LiveCallbacks,
   type LiveLink,
   type LiveMessage,
+  type VoiceLimits,
 } from "./gemini-live.js";
 import type { ServerMessage } from "./protocol.js";
 
 class FakeLink implements LiveLink {
+  userTexts: string[] = [];
+  audioEnds = 0;
+  sendUserText(t: string) {
+    this.userTexts.push(t);
+  }
+  endAudioStream() {
+    this.audioEnds++;
+  }
   audio: string[] = [];
   texts: string[] = [];
   responses: unknown[] = [];
@@ -32,7 +41,7 @@ function setup(
   over: {
     ejecutar?: (n: string, a: unknown) => Promise<unknown>;
     connectFails?: number;
-    limits?: { silencio_seg: number; duracion_max_min: number };
+    limits?: Partial<VoiceLimits>;
   } = {},
 ) {
   const links: { link: FakeLink; cb: LiveCallbacks; handle: string | null }[] = [];
@@ -63,6 +72,7 @@ function setup(
     }),
     retryDelayMs: 0,
     getLimits: over.limits ? async () => over.limits! : undefined,
+    fraseEspera: () => ({ audio: ["ESPERA=="], texto: "Un momento, lo estoy revisando." }),
   });
   const closes: string[] = [];
   const bridge = factory({ sessionId: "s1", send: (m) => sent.push(m), close: (m) => closes.push(m) });
@@ -198,7 +208,182 @@ describe("puente Gemini Live", () => {
   });
 });
 
-void vi;
+const pcm = (amplitud: number, ms = 100) =>
+  Buffer.from(new Int16Array(16 * ms).fill(amplitud).buffer).toString("base64");
+
+describe("fin de turno y mensaje escrito (RN-03.20, RN-03.24)", () => {
+  it("RN-03.20: audio_end cierra el flujo de audio para que Paula procese el turno", async () => {
+    const s = setup();
+    await tick();
+    await s.bridge.onClientMessage({ type: "audio", data: pcm(4000) });
+    await s.bridge.onClientMessage({ type: "audio_end" });
+    expect(s.links[0]!.link.audioEnds).toBe(1);
+  });
+
+  it("RN-03.24: el texto escrito va a Gemini, vuelve como transcripción y queda en mensajes", async () => {
+    const s = setup();
+    await tick();
+    await s.bridge.onClientMessage({ type: "texto", texto: "quiero 20 sacos de cemento" });
+    s.msg({ serverContent: { outputTranscription: { text: "Claro." }, turnComplete: true } });
+    await tick();
+    expect(s.links[0]!.link.userTexts).toEqual(["quiero 20 sacos de cemento"]);
+    expect(s.sent).toContainEqual({ type: "transcript", role: "user", text: "quiero 20 sacos de cemento" });
+    expect(s.saved.map((m) => [m.rol, m.contenido])).toEqual([
+      ["cliente", "quiero 20 sacos de cemento"],
+      ["paula", "Claro."],
+    ]);
+  });
+
+  it("RN-03.24: lo escrito durante una tool se envía después, para no cancelarla", async () => {
+    let terminar = () => {};
+    const s = setup({ ejecutar: () => new Promise((r) => (terminar = () => r({}))) });
+    await tick();
+    s.msg({ toolCall: { functionCalls: [{ id: "t", name: "buscar_productos", args: {} }] } });
+    await s.bridge.onClientMessage({ type: "texto", texto: "y arena" });
+    expect(s.links[0]!.link.userTexts).toEqual([]);
+    terminar();
+    await tick();
+    expect(s.links[0]!.link.responses).toHaveLength(1);
+    expect(s.links[0]!.link.userTexts).toEqual(["y arena"]);
+  });
+
+  it("RN-03.24: un texto escrito antes de conectar no se pierde", async () => {
+    const s = setup();
+    await s.bridge.onClientMessage({ type: "texto", texto: "hola" });
+    await tick();
+    expect(s.links[0]!.link.userTexts).toEqual(["hola"]);
+    expect(s.saved.map((m) => m.contenido)).toEqual(["hola"]);
+  });
+});
+
+describe("ruido y umbral_voz (RN-03.21)", () => {
+  it("la detección de inicio de voz de Gemini usa sensibilidad baja", () => {
+    const c = buildLiveConfig("p", null, []);
+    expect(c.realtimeInputConfig?.automaticActivityDetection?.startOfSpeechSensitivity).toBe("START_SENSITIVITY_LOW");
+  });
+
+  it("el ruido bajo umbral_voz llega a Gemini como silencio; la voz pasa intacta", async () => {
+    const s = setup({ limits: { umbral_voz: 1000 } });
+    await tick();
+    await s.bridge.onClientMessage({ type: "audio", data: pcm(800) });
+    await s.bridge.onClientMessage({ type: "audio", data: pcm(4000) });
+    expect(s.links[0]!.link.audio).toEqual([pcm(0), pcm(4000)]);
+  });
+
+  it("no recorta el final de las palabras: deja pasar el audio bajo justo después de la voz", async () => {
+    const s = setup({ limits: { umbral_voz: 1000 } });
+    await tick();
+    await s.bridge.onClientMessage({ type: "audio", data: pcm(4000) });
+    for (let i = 0; i < 8; i++) await s.bridge.onClientMessage({ type: "audio", data: pcm(800) });
+    const audio = s.links[0]!.link.audio;
+    expect(audio[1]).toBe(pcm(800));
+    expect(audio.at(-1)).toBe(pcm(0));
+  });
+});
+
+describe("registro de interrupciones (diagnóstico RN-03.21)", () => {
+  it("registra hora, si Paula hablaba y la energía del micrófono, sin audio ni texto", async () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
+    try {
+      const s = setup();
+      await tick();
+      await s.bridge.onClientMessage({ type: "audio", data: pcm(4000) });
+      s.msg({ serverContent: { inputTranscription: { text: "ana@yopmail.com" } } });
+      s.msg({ serverContent: { modelTurn: { parts: [{ inlineData: { data: Buffer.alloc(48_000).toString("base64") } }] } } });
+      s.msg({ serverContent: { interrupted: true } });
+      const linea = log.mock.calls.map((c) => String(c[0])).find((l) => l.startsWith("[voz] interrupted "))!;
+      const datos = JSON.parse(linea.slice("[voz] interrupted ".length));
+      expect(datos.hora).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+      expect(datos.paula_hablaba).toBe(true);
+      expect(datos.rms_mic_max).toBe(4000);
+      expect(linea).not.toContain("yopmail");
+      expect(linea.length).toBeLessThan(300);
+    } finally {
+      log.mockRestore();
+    }
+  });
+});
+
+describe("frase de espera (RN-03.23)", () => {
+  const lenta = (ms: number) => async () => {
+    await new Promise((r) => setTimeout(r, ms));
+    return {};
+  };
+  const esperas = (s: ReturnType<typeof setup>) => s.sent.filter((m) => m.type === "audio" && m.data === "ESPERA==");
+  const llamar = (s: ReturnType<typeof setup>, name: string, id = name) =>
+    s.msg({ toolCall: { functionCalls: [{ id, name, args: {} }] } });
+
+  async function conReloj(fn: () => Promise<void>) {
+    vi.useFakeTimers();
+    try {
+      await fn();
+    } finally {
+      vi.useRealTimers();
+    }
+  }
+
+  it("CA-03.15: tool que tarda más de espera_tool_ms -> frase de espera", () =>
+    conReloj(async () => {
+      const s = setup({ ejecutar: lenta(3_000), limits: { espera_tool_ms: 1_500 } });
+      await vi.advanceTimersByTimeAsync(5);
+      llamar(s, "buscar_productos");
+      await vi.advanceTimersByTimeAsync(1_400);
+      expect(esperas(s)).toHaveLength(0);
+      await vi.advanceTimersByTimeAsync(200);
+      expect(esperas(s)).toHaveLength(1);
+      // No le habla a Gemini: hacerlo cancelaría la tool en curso.
+      expect(s.links[0]!.link.texts).toHaveLength(1);
+      expect(s.links[0]!.link.userTexts).toHaveLength(0);
+      await vi.advanceTimersByTimeAsync(2_000);
+      expect(s.links[0]!.link.responses).toHaveLength(1);
+      expect(s.saved.find((m) => m.rol === "paula")?.contenido).toMatch(/un momento/i);
+    }));
+
+  it("tool rápida: no dice nada", () =>
+    conReloj(async () => {
+      const s = setup({ ejecutar: lenta(500) });
+      await vi.advanceTimersByTimeAsync(5);
+      llamar(s, "buscar_productos");
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(esperas(s)).toHaveLength(0);
+    }));
+
+  it("una sola vez por turno, y vuelve a estar disponible en el siguiente", () =>
+    conReloj(async () => {
+      const s = setup({ ejecutar: lenta(2_000) });
+      await vi.advanceTimersByTimeAsync(5);
+      llamar(s, "buscar_productos", "a");
+      await vi.advanceTimersByTimeAsync(1_600);
+      s.msg({ serverContent: { turnComplete: true } }); // termina la propia frase de espera, la tool sigue
+      await vi.advanceTimersByTimeAsync(600);
+      llamar(s, "ver_cotizacion", "b");
+      await vi.advanceTimersByTimeAsync(2_500);
+      expect(esperas(s)).toHaveLength(1);
+      s.msg({ serverContent: { turnComplete: true } });
+      llamar(s, "ver_cotizacion", "c");
+      await vi.advanceTimersByTimeAsync(2_500);
+      expect(esperas(s)).toHaveLength(2);
+    }));
+
+  it("esperar el correo del cliente no cuenta como tool lenta", () =>
+    conReloj(async () => {
+      const s = setup();
+      await vi.advanceTimersByTimeAsync(5);
+      llamar(s, "pedir_correo");
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(esperas(s)).toHaveLength(0);
+    }));
+
+  it("close cancela la frase de espera", () =>
+    conReloj(async () => {
+      const s = setup({ ejecutar: lenta(3_000) });
+      await vi.advanceTimersByTimeAsync(5);
+      llamar(s, "buscar_productos");
+      await s.bridge.close("x");
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(esperas(s)).toHaveLength(0);
+    }));
+});
 
 describe("silencios y duración (RN-03.11, RN-03.12)", () => {
   const paulaTermina = (s: ReturnType<typeof setup>) => s.msg({ serverContent: { turnComplete: true } });
