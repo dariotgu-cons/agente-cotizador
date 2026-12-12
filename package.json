@@ -8,6 +8,7 @@
   "scripts": {
     "dev": "pnpm -r --parallel --filter \"./apps/*\" dev",
     "chat": "pnpm --filter @paula/agent chat",
+    "calidad-voz": "pnpm --filter @paula/agent exec node --import tsx ../../scripts/calidad-voz.ts",
     "db:generate": "pnpm --filter @paula/db db:generate",
     "db:migrate": "pnpm --filter @paula/db db:migrate",
     "db:seed": "pnpm --filter @paula/db db:seed",
