@@ -6,7 +6,8 @@ import {
 } from "@paula/agent";
 import type { Config } from "../config.js";
 import { DEFAULT_VOICE_LIMITS, createGeminiConnector, createGeminiLiveBridgeFactory } from "./gemini-live.js";
-import type { BridgeFactory } from "./protocol.js";
+import { createFraseEspera } from "./frase-espera.js";
+import { modoMicrofonoSchema, type BridgeFactory, type ModoMicrofono } from "./protocol.js";
 import { DEFAULT_LIMITS, type SessionLimits } from "./sessions.js";
 
 /** YYYY-MM-DD en America/El_Salvador. */
@@ -26,11 +27,13 @@ const num = (v: string | undefined, d: number) => {
 export function createProductionRuntime(config: Config): {
   createBridge: BridgeFactory;
   getSessionLimits: () => Promise<SessionLimits>;
+  getModoMicrofono: () => Promise<ModoMicrofono>;
 } {
   const { db } = createDb(config.DATABASE_URL);
   const cargarConfigCache = ttlCache(TTL_CONFIG_MS, () => cargarConfig(db));
   return {
     createBridge: buildBridgeFactory(config, db, cargarConfigCache),
+    getModoMicrofono: async () => modoMicrofonoSchema.parse((await cargarConfigCache()).modo_microfono_defecto),
     getSessionLimits: async () => {
       const cfg = await cargarConfigCache();
       return {
@@ -50,13 +53,24 @@ function buildBridgeFactory(
   const imagenesCache = ttlCache(TTL_IMAGENES_MS, async () =>
     new Map((await createCatalogoRepo(db).listarActivos()).map((p) => [p.sku, p.imagen_url])),
   );
+  const fraseEspera = createFraseEspera(
+    createGeminiConnector({
+      apiKey: config.GEMINI_API_KEY,
+      model: config.GEMINI_LIVE_MODEL,
+      systemPrompt: "Eres una locutora. Di exactamente la frase que te den, en español, sin agregar nada.",
+      declarations: [],
+    }),
+  );
   return createGeminiLiveBridgeFactory({
+    fraseEspera,
     timing: process.env.VOICE_TIMING === "1" ? (etapa, ms) => console.log(`[voz-t] ${etapa}: ${ms.toFixed(0)} ms`) : undefined,
     getLimits: async () => {
       const cfg = await cargarConfigCache();
       return {
         silencio_seg: num(cfg.silencio_seg, DEFAULT_VOICE_LIMITS.silencio_seg),
         duracion_max_min: num(cfg.duracion_max_min, DEFAULT_VOICE_LIMITS.duracion_max_min),
+        espera_tool_ms: num(cfg.espera_tool_ms, DEFAULT_VOICE_LIMITS.espera_tool_ms),
+        umbral_voz: num(cfg.umbral_voz, DEFAULT_VOICE_LIMITS.umbral_voz),
       };
     },
     connect: async (handle, cb) => {

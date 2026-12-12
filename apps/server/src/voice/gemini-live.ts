@@ -1,6 +1,7 @@
-// Puente Gemini Live (T-2.2): SPEC-03 RN-03.5, RN-03.8, RN-03.12, RN-03.18, RN-03.19; SPEC-04 RN-04.15.
+// Puente Gemini Live (T-2.2): SPEC-03 RN-03.5, RN-03.8, RN-03.12, RN-03.18 a RN-03.21, RN-03.23, RN-03.24; SPEC-04 RN-04.15.
 // El navegador nunca habla con Gemini (regla dura 4): este módulo vive en el servidor.
-import { GoogleGenAI, Modality, type LiveConnectConfig, type FunctionDeclaration } from "@google/genai";
+import { GoogleGenAI, Modality, StartSensitivity, type LiveConnectConfig, type FunctionDeclaration } from "@google/genai";
+import type { FraseEspera } from "./frase-espera.js";
 import type { BridgeFactory, ClientMessage, ServerMessage, VoiceBridge } from "./protocol.js";
 
 /** Subconjunto de los mensajes de Gemini Live que usamos. */
@@ -27,6 +28,10 @@ export interface LiveCallbacks {
 export interface LiveLink {
   sendAudio(base64Pcm16k: string): void;
   sendText(text: string): void;
+  /** Texto escrito por el cliente, por el mismo canal en tiempo real que la voz (RN-03.24). */
+  sendUserText(text: string): void;
+  /** El micrófono se cerró: Gemini procesa el turno sin esperar más audio (RN-03.20). */
+  endAudioStream(): void;
   sendToolResponse(responses: { id?: string; name?: string; response: Record<string, unknown> }[]): void;
   close(): void;
 }
@@ -56,7 +61,9 @@ export interface BridgeOptions {
     solicitarCorreo: (motivo: "cotizacion" | "escalamiento") => Promise<string | null>;
   }) => Promise<SessionDeps>;
   /** Límites de la sesión desde `configuracion` (RN-03.11, RN-03.12). */
-  getLimits?: () => Promise<VoiceLimits>;
+  getLimits?: () => Promise<Partial<VoiceLimits>>;
+  /** Audio ya sintetizado de la frase de espera, o null si aún no está listo (RN-03.23). */
+  fraseEspera?: () => FraseEspera | null;
   maxReintentos?: number;
   retryDelayMs?: number;
   /** Tiempos por etapa en ms (diagnóstico de latencia). Sin valor, no se mide nada. */
@@ -66,8 +73,20 @@ export interface BridgeOptions {
 export interface VoiceLimits {
   silencio_seg: number;
   duracion_max_min: number;
+  espera_tool_ms: number;
+  /** Energía RMS (PCM16, 0-32767) bajo la cual el audio se considera ruido y no voz (RN-03.21). */
+  umbral_voz: number;
 }
-export const DEFAULT_VOICE_LIMITS: VoiceLimits = { silencio_seg: 10, duracion_max_min: 15 };
+export const DEFAULT_VOICE_LIMITS: VoiceLimits = {
+  silencio_seg: 10,
+  duracion_max_min: 15,
+  espera_tool_ms: 1_500,
+  umbral_voz: 500,
+};
+/** Audio bajo que aún se deja pasar tras la voz, para no recortar finales de palabra. */
+const COLA_VOZ_MS = 600;
+/** Ventana de energía del micrófono que se registra con cada `interrupted`. */
+const VENTANA_ENERGIA_MS = 1_000;
 const MAX_AVISOS = 2;
 const DESPEDIDA_GRACIA_MS = 8_000;
 
@@ -83,7 +102,11 @@ export function buildLiveConfig(
   return {
     responseModalities: [Modality.AUDIO],
     systemInstruction: systemPrompt,
-    tools: [{ functionDeclarations: declarations }],
+    ...(declarations.length ? { tools: [{ functionDeclarations: declarations }] } : {}),
+    // Menos sensible al inicio de voz: máquinas y golpes no deben cortar a Paula (RN-03.21).
+    realtimeInputConfig: {
+      automaticActivityDetection: { startOfSpeechSensitivity: StartSensitivity.START_SENSITIVITY_LOW },
+    },
     inputAudioTranscription: {},
     outputAudioTranscription: {},
     sessionResumption: handle ? { handle } : {},
@@ -113,26 +136,24 @@ export function createGeminiConnector(o: {
     return {
       sendAudio: (data) => session.sendRealtimeInput({ audio: { data, mimeType: "audio/pcm;rate=16000" } }),
       sendText: (text) => session.sendClientContent({ turns: [{ role: "user", parts: [{ text }] }], turnComplete: true }),
+      sendUserText: (text) => session.sendRealtimeInput({ text }),
+      endAudioStream: () => session.sendRealtimeInput({ audioStreamEnd: true }),
       sendToolResponse: (functionResponses) => session.sendToolResponse({ functionResponses }),
       close: () => session.close(),
     };
   };
 }
 
-/** RMS mínimo (Int16, 0-32768) para considerar que el cliente está hablando y no solo ruido de fondo. */
-const UMBRAL_VOZ_RMS = 500;
-
-/** Energía de un fragmento PCM16 little-endian en base64 (actividad de voz real, sin esperar la transcripción). */
-export function hayVozPcm16(base64: string): boolean {
-  const buf = Buffer.from(base64, "base64");
+/** Energía RMS de un fragmento PCM16 little-endian (actividad de voz real, sin esperar la transcripción). */
+function rmsPcm16(buf: Buffer): number {
   const n = Math.floor(buf.length / 2);
-  if (n === 0) return false;
+  if (n === 0) return 0;
   let suma = 0;
   for (let i = 0; i < n; i++) {
     const v = buf.readInt16LE(i * 2);
     suma += v * v;
   }
-  return Math.sqrt(suma / n) >= UMBRAL_VOZ_RMS;
+  return Math.sqrt(suma / n);
 }
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
@@ -168,6 +189,16 @@ export function createGeminiLiveBridgeFactory(opts: BridgeOptions): BridgeFactor
         opts.timing(etapa, performance.now() - t0);
       }
     };
+    // Ruido, frase de espera y texto escrito (RN-03.21, RN-03.23, RN-03.24).
+    let colaVozMs = 0;
+    let energia: { at: number; rms: number }[] = [];
+    let ultimoAudioMicAt: number | null = null;
+    let finReproduccionAt = 0; // estimado: Gemini genera más rápido de lo que el navegador reproduce
+    let toolsEnCurso = 0;
+    let esperaDicha = false;
+    let esperaTimer: ReturnType<typeof setTimeout> | null = null;
+    const textosPendientes: string[] = [];
+    let textoEnviadoAt = 0;
     // Cola: garantiza orden de escritura en `mensajes` (CA-03.10).
     let cola: Promise<unknown> = Promise.resolve();
     const enCola = <T>(fn: () => Promise<T>): Promise<T> => {
@@ -239,10 +270,17 @@ export function createGeminiLiveBridgeFactory(opts: BridgeOptions): BridgeFactor
       pararSilencio();
       timersDuracion.forEach(clearTimeout);
       if (graciaTimer) clearTimeout(graciaTimer);
+      pararEspera();
+    };
+
+    const pararEspera = () => {
+      if (esperaTimer) clearTimeout(esperaTimer);
+      esperaTimer = null;
     };
 
     const solicitarCorreo = (): Promise<string | null> =>
       new Promise((resolve) => {
+        pararEspera(); // esperar al cliente no es una tool lenta
         correoPendiente?.(null);
         correoPendiente = resolve;
         send({ type: "pedir_correo" });
@@ -265,6 +303,58 @@ export function createGeminiLiveBridgeFactory(opts: BridgeOptions): BridgeFactor
       void guardar({ rol: "paula", contenido: t });
     };
 
+    function enviarAudioPaula(data: string): void {
+      // PCM16 a 24 kHz: 48 bytes por milisegundo.
+      finReproduccionAt = Math.max(Date.now(), finReproduccionAt) + Buffer.byteLength(data, "base64") / 48;
+      send({ type: "audio", data });
+    }
+
+    /** Lo escrito espera a que terminen las tools: un texto en medio haría que Gemini cancele la llamada. */
+    function enviarTextos(): void {
+      while (!closed && link && deps && toolsEnCurso === 0 && textosPendientes.length) {
+        const texto = textosPendientes.shift()!;
+        vaciarPaula();
+        vaciarCliente();
+        textoCliente = texto;
+        vaciarCliente();
+        esperaDicha = false;
+        link.sendUserText(texto);
+        textoEnviadoAt = Date.now();
+      }
+    }
+
+    /** RN-03.23: la frase va como audio directo al navegador; hablarle a Gemini cancelaría la tool en curso. */
+    function decirFraseEspera(): void {
+      esperaTimer = null;
+      const frase = opts.fraseEspera?.();
+      if (closed || despidiendo || esperaDicha || !frase) return;
+      esperaDicha = true;
+      vaciarPaula();
+      frase.audio.forEach(enviarAudioPaula);
+      textoPaula = frase.texto;
+      vaciarPaula();
+    }
+
+    /** Diagnóstico de cortes de voz: ¿interrupción real o ruido? Sin audio, texto ni datos personales. */
+    function registrarInterrupcion(): void {
+      const ahora = Date.now();
+      const rms = energia.filter((e) => ahora - e.at <= VENTANA_ENERGIA_MS).map((e) => e.rms);
+      console.log(
+        `[voz] interrupted ${JSON.stringify({
+          hora: new Date(ahora).toISOString(),
+          paula_hablaba: finReproduccionAt > ahora,
+          tras_texto: ahora - textoEnviadoAt < 2_000, // escribir también interrumpe: no es ruido
+          rms_mic_max: Math.round(Math.max(0, ...rms)),
+          rms_mic_media: Math.round(rms.reduce((a, b) => a + b, 0) / (rms.length || 1)),
+          umbral_voz: limits.umbral_voz,
+          ms_desde_audio_mic: ultimoAudioMicAt === null ? null : ahora - ultimoAudioMicAt,
+          con_transcripcion: textoCliente.trim() !== "",
+          tools_en_curso: toolsEnCurso,
+        })}`,
+      );
+      finReproduccionAt = 0;
+    }
+
     /** Eventos al navegador: salen del servidor con datos de las tools, no del modelo (RN-04.15). */
     async function emitirEventos(name: string, salida: unknown): Promise<void> {
       const o = (salida ?? {}) as Record<string, unknown>;
@@ -285,16 +375,25 @@ export function createGeminiLiveBridgeFactory(opts: BridgeOptions): BridgeFactor
       vaciarCliente();
       const responses: { id?: string; name?: string; response: Record<string, unknown> }[] = [];
       const eventos: Promise<void>[] = [];
-      for (const fc of calls ?? []) {
-        const name = fc.name ?? "";
-        const salida = await medir(`tool ${name}`, () => deps!.ejecutar(name, fc.args ?? {}));
-        void guardar({ rol: "tool", tool: name, datos: { args: fc.args, salida } });
-        // Los eventos al navegador (p. ej. releer la cotización) no bloquean la respuesta a Gemini.
-        eventos.push(emitirEventos(name, salida));
-        responses.push({ id: fc.id, name, response: { output: salida } as Record<string, unknown> });
+      toolsEnCurso++;
+      pararEspera();
+      if (!esperaDicha) esperaTimer = setTimeout(decirFraseEspera, limits.espera_tool_ms);
+      try {
+        for (const fc of calls ?? []) {
+          const name = fc.name ?? "";
+          const salida = await medir(`tool ${name}`, () => deps!.ejecutar(name, fc.args ?? {}));
+          void guardar({ rol: "tool", tool: name, datos: { args: fc.args, salida } });
+          // Los eventos al navegador (p. ej. releer la cotización) no bloquean la respuesta a Gemini.
+          eventos.push(emitirEventos(name, salida));
+          responses.push({ id: fc.id, name, response: { output: salida } as Record<string, unknown> });
+        }
+        link?.sendToolResponse(responses);
+        if (opts.timing) toolRespAt = performance.now();
+      } finally {
+        toolsEnCurso--;
+        if (toolsEnCurso === 0) pararEspera();
       }
-      link?.sendToolResponse(responses);
-      if (opts.timing) toolRespAt = performance.now();
+      enviarTextos();
       await Promise.all(eventos);
     }
 
@@ -315,7 +414,7 @@ export function createGeminiLiveBridgeFactory(opts: BridgeOptions): BridgeFactor
               toolRespAt = null;
               ultimaVozAt = null;
             }
-            send({ type: "audio", data: p.inlineData.data });
+            enviarAudioPaula(p.inlineData.data);
           }
         }
         if (sc.inputTranscription?.text) {
@@ -328,10 +427,13 @@ export function createGeminiLiveBridgeFactory(opts: BridgeOptions): BridgeFactor
         }
         if (sc.interrupted) {
           send({ type: "interrupted" }); // RN-03.8
+          registrarInterrupcion();
+          pararEspera();
           vaciarCliente();
           vaciarPaula();
         }
         if (sc.turnComplete) {
+          if (toolsEnCurso === 0) esperaDicha = false;
           vaciarCliente();
           vaciarPaula();
           if (despidiendo) finalizarSesion(despidiendo);
@@ -388,10 +490,12 @@ export function createGeminiLiveBridgeFactory(opts: BridgeOptions): BridgeFactor
           opts.getLimits?.().catch(() => undefined),
           medir("arranque: createDeps", () => opts.createDeps({ sessionId, solicitarCorreo: () => solicitarCorreo() })),
         ]);
-        limits = lim ?? DEFAULT_VOICE_LIMITS;
+        limits = { ...DEFAULT_VOICE_LIMITS, ...lim };
         deps = d;
+        opts.fraseEspera?.(); // empieza a sintetizarla antes de que haga falta
         (await medir("arranque: conexion Gemini", () => abrir(null))).sendText(SALUDO_INICIAL);
         iniciarDuracion();
+        enviarTextos();
       } catch (err) {
         logVoiceError("arranque de sesion", err);
         send({ type: "error", message: CONNECTION_LOST_MESSAGE });
@@ -402,16 +506,34 @@ export function createGeminiLiveBridgeFactory(opts: BridgeOptions): BridgeFactor
       onClientMessage(msg: ClientMessage) {
         if (msg.type === "audio") {
           // La transcripción de entrada llega tarde: la voz real se detecta por energía (RN-03.11).
-          if (!despidiendo && hayVozPcm16(msg.data)) {
+          const buf = Buffer.from(msg.data, "base64");
+          const rms = rmsPcm16(buf);
+          const ahora = Date.now();
+          ultimoAudioMicAt = ahora;
+          energia = energia.filter((e) => ahora - e.at <= VENTANA_ENERGIA_MS);
+          energia.push({ at: ahora, rms });
+          const esVoz = rms >= limits.umbral_voz;
+          let data = msg.data;
+          if (esVoz) colaVozMs = COLA_VOZ_MS;
+          else if (colaVozMs > 0) colaVozMs -= buf.length / 32; // PCM16 a 16 kHz: 32 bytes por ms
+          else if (rms > 0) data = Buffer.alloc(buf.length).toString("base64"); // ruido -> silencio (RN-03.21)
+          if (esVoz && !despidiendo) {
             vozCliente();
             if (opts.timing) {
               ultimaVozAt = performance.now();
               toolRespAt = null;
             }
           }
-          link?.sendAudio(msg.data);
-        }
-        else if (msg.type === "correo") {
+          link?.sendAudio(data);
+        } else if (msg.type === "audio_end") {
+          colaVozMs = 0;
+          link?.endAudioStream();
+        } else if (msg.type === "texto") {
+          if (despidiendo) return;
+          vozCliente();
+          textosPendientes.push(msg.texto);
+          enviarTextos();
+        } else if (msg.type === "correo") {
           const r = correoPendiente;
           correoPendiente = null;
           r?.(msg.correo);
