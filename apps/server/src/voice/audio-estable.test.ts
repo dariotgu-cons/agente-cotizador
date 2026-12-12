@@ -32,6 +32,9 @@ describe("diagnóstico de audio (RN-03.8)", () => {
   it("valida las estadísticas del reproductor que manda el navegador", () => {
     const ok = { type: "audio_stats", sample_rate: 48000, estado: "running", cortes: 1 };
     expect(clientMessageSchema.safeParse(ok).success).toBe(true);
+    expect(clientMessageSchema.parse({ ...ok, variante: "loopback+compuerta" })).toMatchObject({
+      variante: "loopback+compuerta",
+    });
     expect(clientMessageSchema.safeParse({ ...ok, estado: "x".repeat(100) }).success).toBe(false);
   });
 });
