@@ -12,7 +12,12 @@ export class MicDeniedError extends Error {
 
 export interface Capture {
   stop(): void;
+  /** Entrega por onChunk lo que aún no se ha enviado; resuelve cuando ya salió. */
+  flush(): Promise<void>;
 }
+
+/** Tope de espera de flush() si el worklet no contesta (p. ej. contexto suspendido). */
+const FLUSH_TIMEOUT_MS = 200;
 
 /** Captura el micrófono y entrega PCM16 mono 16 kHz (RN-03.17 si se deniega). */
 export async function startCapture(
@@ -37,14 +42,31 @@ export async function startCapture(
   if (ctx.state === "suspended") await ctx.resume();
   const source = ctx.createMediaStreamSource(stream);
   const node = new AudioWorkletNode(ctx, "pcm-capture", { numberOfOutputs: 0 });
-  node.port.onmessage = (e: MessageEvent<ArrayBuffer>) => {
+  const pending: Array<() => void> = [];
+  node.port.onmessage = (e: MessageEvent<ArrayBuffer | "flushed">) => {
+    if (typeof e.data === "string") {
+      pending.shift()?.();
+      return;
+    }
     const pcm = toCapturePcm16(new Float32Array(e.data), ctx.sampleRate);
     onChunk(pcm.buffer as ArrayBuffer);
   };
   source.connect(node);
 
   return {
+    flush() {
+      return new Promise<void>((resolve) => {
+        const done = () => {
+          clearTimeout(timer);
+          resolve();
+        };
+        const timer = setTimeout(done, FLUSH_TIMEOUT_MS);
+        pending.push(done);
+        node.port.postMessage("flush");
+      });
+    },
     stop() {
+      pending.splice(0).forEach((done) => done());
       node.port.onmessage = null;
       source.disconnect();
       node.disconnect();

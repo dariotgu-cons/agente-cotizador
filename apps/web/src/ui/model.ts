@@ -113,4 +113,6 @@ export const ESTADO_TEXTO: Record<UiState, string> = {
   fin: "Conversación terminada",
 };
 
+export const TEXTO_PRESIONAR = "Mantén presionado para hablar"; // RN-03.20
+
 export const AVISO_TRANSCRIPCION = "La conversación se transcribe para preparar tu cotización"; // RN-03.4

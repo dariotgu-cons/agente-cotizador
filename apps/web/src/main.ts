@@ -1,9 +1,11 @@
+import { loadMicMode, saveMicMode, type MicMode } from "./audio/mic-mode.js";
 import { VoiceClient, type ServerEvent } from "./ws.js";
 import {
   type CotizacionVista,
   type UiState,
   ESTADO_TEXTO,
   RESALTE_MS,
+  TEXTO_PRESIONAR,
   esCorreoValido,
   lineasCambiadas,
   parseCotizacion,
@@ -20,6 +22,9 @@ const el = {
   mensaje: $("mensaje"),
   ayudaMic: $("ayuda-mic"),
   hablar: $("btn-hablar"),
+  ptt: $<HTMLButtonElement>("btn-ptt"),
+  modo: $("modo"),
+  continua: $<HTMLInputElement>("chk-continua"),
   reintentar: $("btn-reintentar"),
   terminar: $("btn-terminar"),
   ver: $("btn-ver") as unknown as HTMLAnchorElement,
@@ -42,9 +47,39 @@ let terminando = false;
 let resalteTimer: ReturnType<typeof setTimeout> | undefined;
 let hablandoTimer: ReturnType<typeof setTimeout> | undefined;
 
+let estadoActual: UiState = "inicio";
+
+/** Botón, interruptor y texto según el modo de micrófono (RN-03.20). */
+function pintarMicrofono(): void {
+  const modo: MicMode = client?.mode ?? loadMicMode() ?? "presionar";
+  const enSesion = estadoActual === "escuchando" || estadoActual === "hablando";
+  const conBoton = enSesion && modo === "presionar" && client?.ready === true;
+  const presionado = client?.pressed === true;
+  el.continua.checked = modo === "continua";
+  el.modo.hidden = estadoActual === "error" || estadoActual === "fin";
+  el.ptt.hidden = !conBoton;
+  el.ptt.setAttribute("aria-pressed", String(presionado));
+  el.ptt.textContent = presionado ? "Suelta para enviar" : "Presionar para hablar";
+  const reposo = conBoton && !presionado && estadoActual === "escuchando";
+  el.orbe.dataset.reposo = String(reposo);
+  el.estado.textContent = reposo ? TEXTO_PRESIONAR : ESTADO_TEXTO[estadoActual];
+}
+
+function presionar(): void {
+  if (!client?.press()) return;
+  clearTimeout(hablandoTimer);
+  setEstado("escuchando");
+}
+
+function soltar(): void {
+  if (!client?.pressed) return;
+  void client.release();
+  pintarMicrofono();
+}
+
 function setEstado(s: UiState, mensaje?: string): void {
+  estadoActual = s;
   el.orbe.dataset.estado = s;
-  el.estado.textContent = ESTADO_TEXTO[s];
   const activo = s === "conectando" || s === "escuchando" || s === "hablando";
   el.hablar.hidden = s !== "inicio";
   el.aviso.hidden = s !== "inicio";
@@ -53,6 +88,7 @@ function setEstado(s: UiState, mensaje?: string): void {
   if (!activo) el.formCorreo.hidden = true;
   el.mensaje.hidden = !mensaje;
   el.mensaje.textContent = mensaje ?? "";
+  pintarMicrofono();
 }
 
 function pintarCotizacion(resaltadas: ReadonlySet<string>): void {
@@ -163,6 +199,32 @@ async function iniciar(): Promise<void> {
 el.hablar.addEventListener("click", () => void iniciar());
 el.reintentar.addEventListener("click", () => void iniciar());
 el.terminar.addEventListener("click", finalizar);
+el.continua.addEventListener("change", () => {
+  const modo: MicMode = el.continua.checked ? "continua" : "presionar";
+  if (client) client.setMode(modo);
+  else saveMicMode(modo);
+  pintarMicrofono();
+});
+el.ptt.addEventListener("pointerdown", (ev) => {
+  if (ev.button !== 0) return;
+  ev.preventDefault();
+  el.ptt.setPointerCapture(ev.pointerId);
+  presionar();
+});
+for (const tipo of ["pointerup", "pointercancel", "lostpointercapture", "blur"]) el.ptt.addEventListener(tipo, soltar);
+el.ptt.addEventListener("keydown", (ev) => {
+  if ((ev.key === " " || ev.key === "Enter") && !ev.repeat) {
+    ev.preventDefault();
+    presionar();
+  }
+});
+el.ptt.addEventListener("keyup", (ev) => {
+  if (ev.key === " " || ev.key === "Enter") soltar();
+});
+el.ptt.addEventListener("contextmenu", (ev) => ev.preventDefault());
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) soltar();
+});
 el.hojaToggle.addEventListener("click", () => {
   const abierta = el.hoja.dataset.abierta !== "true";
   el.hoja.dataset.abierta = String(abierta);
@@ -181,3 +243,4 @@ el.formCorreo.addEventListener("submit", (ev) => {
   el.formCorreo.hidden = true;
 });
 void correoGuardado;
+pintarMicrofono();

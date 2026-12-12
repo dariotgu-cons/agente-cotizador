@@ -21,6 +21,11 @@ export class Player {
     if (this.ctx.state === "suspended") await this.ctx.resume();
   }
 
+  /** Contexto de reproducción, compartido con las señales sonoras (RN-03.22). */
+  get context(): AudioContext | null {
+    return this.ctx;
+  }
+
   get playing(): boolean {
     return this.sources.size > 0;
   }
