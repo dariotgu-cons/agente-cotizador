@@ -73,6 +73,13 @@ export function redondearMitadArriba(valor: string): string {
   return fmt(divRound(parseDecimal(valor, 6), 10n ** 4n));
 }
 
+/** Cantidad (hasta 3 decimales) a milésimas enteras; el cálculo posterior no usa flotantes. */
+function cantidadAMilesimas(c: number): bigint {
+  const m = Math.round(c * 1000);
+  if (!Number.isFinite(c) || c <= 0 || Math.abs(c * 1000 - m) > 1e-6) throw new Error("Cantidad inválida");
+  return BigInt(m);
+}
+
 function reglaAplica(r: ReglaPrecio, fecha: string): boolean {
   if (!r.activa || r.tipo !== "volumen") return false;
   if (r.vigente_desde && fecha < r.vigente_desde) return false;
@@ -89,14 +96,15 @@ export function calcularCotizacion(
 ): ResultadoCotizacion {
   let subtotal = 0n;
   const lineas = items.map((it): LineaCalculada => {
-    if (!Number.isInteger(it.cantidad) || it.cantidad <= 0) throw new Error("Cantidad inválida");
+    const cant = cantidadAMilesimas(it.cantidad);
     const unit = parseDecimal(it.precio_unitario, 2);
-    const bruto = BigInt(it.cantidad) * unit;
+    // cantidad (milésimas) × precio (centavos) → centavos, mitad hacia arriba (RN-02.5).
+    const bruto = divRound(cant * unit, 1000n);
     // RN-02.2: solo el tramo con mayor cantidad_min <= cantidad, sin acumular.
     let pct = 0n;
     let best = -1;
     for (const r of reglas) {
-      if (r.sku === it.sku && reglaAplica(r, fecha) && r.cantidad_min <= it.cantidad && r.cantidad_min > best) {
+      if (r.sku === it.sku && reglaAplica(r, fecha) && BigInt(Math.round(r.cantidad_min * 1000)) <= cant && r.cantidad_min > best) {
         best = r.cantidad_min;
         pct = parseDecimal(r.pct, SCALE);
       }

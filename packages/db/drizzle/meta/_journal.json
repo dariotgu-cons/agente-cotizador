@@ -8,6 +8,13 @@
       "when": 1797023473816,
       "tag": "0000_thick_goliath",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797036821624,
+      "tag": "0001_nappy_annihilus",
+      "breakpoints": true
     }
   ]
 }

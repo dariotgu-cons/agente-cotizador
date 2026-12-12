@@ -1,0 +1,41 @@
+import { z } from "zod";
+
+/**
+ * Protocolo /ws (T-2.1). Mensajes JSON de texto; el audio va en base64.
+ * Conexión: GET /ws?token=<token de POST /session>.
+ * Cliente -> servidor: audio PCM 16 kHz mono 16-bit; servidor -> cliente: PCM 24 kHz mono 16-bit.
+ */
+export const LIMIT_MESSAGE = "Paula está atendiendo a otros clientes, intenta en unos minutos";
+
+export const clientMessageSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("audio"), data: z.string().min(1) }),
+  z.object({ type: z.literal("correo"), correo: z.string().min(1) }),
+  z.object({ type: z.literal("end") }),
+]);
+export type ClientMessage = z.infer<typeof clientMessageSchema>;
+
+export type ServerMessage =
+  | { type: "ready" }
+  | { type: "audio"; data: string }
+  | { type: "interrupted" }
+  | { type: "transcript"; role: "user" | "paula"; text: string }
+  | { type: "productos_sugeridos"; productos: unknown[] }
+  | { type: "cotizacion_actualizada"; cotizacion: unknown }
+  | { type: "pedir_correo" }
+  | { type: "cotizacion_finalizada"; url: string }
+  | { type: "error"; message: string }
+  | { type: "fin"; motivo: string };
+
+/** Códigos de cierre del WebSocket. */
+export const CLOSE_NORMAL = 1000;
+export const CLOSE_BAD_MESSAGE = 4400;
+
+/** T-2.2 implementa esta interfaz con Gemini Live. */
+export interface VoiceBridge {
+  onClientMessage(msg: ClientMessage): void | Promise<void>;
+  close(motivo: string): void | Promise<void>;
+}
+export type BridgeFactory = (ctx: {
+  sessionId: string;
+  send: (msg: ServerMessage) => void;
+}) => VoiceBridge;
