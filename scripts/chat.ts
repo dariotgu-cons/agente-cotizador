@@ -4,7 +4,7 @@ import { stdin, stdout } from "node:process";
 import { mensajes } from "../packages/db/src/schema.js";
 import { createDb } from "../packages/db/src/client.js";
 import {
-  buildSystemPrompt, createCatalogoRepo, createCotizacionRepo, createTextAgent, cargarConfig, cargarReglas, crearConversacion,
+  buildSystemPrompt, createCatalogoRepo, createCotizacionRepo, createTextAgent, cargarConfig, cargarReglas, crearConversacion, leerCorreoValido,
 } from "../packages/agent/src/index.js";
 
 const apiKey = process.env.GEMINI_API_KEY;
@@ -38,10 +38,11 @@ try {
     },
     hoy,
     maxResultados: Number(cfg.max_resultados_busqueda ?? 5),
-    solicitarCorreo: async () => {
-      const c = (await rl.question("[campo de correo en pantalla] Escribe tu correo (vacío para omitir): ")).trim();
-      return c === "" ? null : c;
-    },
+    solicitarCorreo: () =>
+      leerCorreoValido(
+        () => rl.question("[campo de correo en pantalla] Escribe tu correo (vacío para omitir): "),
+        (m) => console.log(`[campo de correo en pantalla] ${m}`),
+      ),
     productos: createCatalogoRepo(db),
   };
 

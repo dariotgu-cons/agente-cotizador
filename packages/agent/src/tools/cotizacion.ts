@@ -87,6 +87,24 @@ export const registrarClienteInput = z.object({
   empresa: z.string().trim().min(1).max(120).optional(),
 });
 
+export const correoSchema = z.string().trim().max(254).email();
+
+/** Pide el correo con `leer` y reintenta mientras sea inválido; vacío = omitir (null). */
+export async function leerCorreoValido(
+  leer: () => Promise<string>,
+  avisar: (mensaje: string) => void,
+  maxIntentos = 3,
+): Promise<string | null> {
+  for (let i = 0; i < maxIntentos; i++) {
+    const c = (await leer()).trim();
+    if (c === "") return null;
+    const r = correoSchema.safeParse(c);
+    if (r.success) return r.data;
+    avisar("Ese correo no parece válido. Revisa el formato (ej. nombre@dominio.com) o déjalo vacío para omitir.");
+  }
+  return null;
+}
+
 export const pedirCorreoInput = z.object({ motivo: z.enum(["cotizacion", "escalamiento"]) });
 export const escalarInput = z.object({ motivo: z.string().trim().min(1).max(500) });
 const vacio = z.object({});
@@ -259,8 +277,10 @@ export async function pedirCorreo(deps: CotizacionDeps, raw: unknown) {
   const { motivo } = pedirCorreoInput.parse(raw);
   const correo = deps.solicitarCorreo ? await deps.solicitarCorreo(motivo) : null;
   if (!correo) return { omitido: true as const };
-  await deps.cotizaciones.guardarCorreo(deps.conversacionId, correo);
-  return { correo };
+  const valido = correoSchema.safeParse(correo);
+  if (!valido.success) return { omitido: true as const, correo_invalido: true as const };
+  await deps.cotizaciones.guardarCorreo(deps.conversacionId, valido.data);
+  return { correo: valido.data };
 }
 
 function sumarDias(fecha: string, dias: number): string {
