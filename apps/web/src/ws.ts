@@ -53,7 +53,9 @@ export class VoiceClient {
   private stopped = false;
   private processingTimer: ReturnType<typeof setTimeout> | undefined;
 
-  constructor(private readonly opts: VoiceClientOptions) {}
+  constructor(private readonly opts: VoiceClientOptions) {
+    this.player.onStats = (stats) => this.send({ type: "audio_stats", ...stats });
+  }
 
   get mode(): MicMode {
     return this.micMode;

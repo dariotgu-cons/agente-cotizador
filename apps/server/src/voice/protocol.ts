@@ -11,6 +11,13 @@ export const clientMessageSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("audio"), data: z.string().min(1) }),
   z.object({ type: z.literal("correo"), correo: z.string().min(1) }),
   z.object({ type: z.literal("end") }),
+  // Diagnóstico del reproductor del navegador; solo se registra en el servidor.
+  z.object({
+    type: z.literal("audio_stats"),
+    sample_rate: z.number().int().positive(),
+    estado: z.string().max(20),
+    cortes: z.number().int().nonnegative(),
+  }),
   // "Presionar para hablar": el cliente soltó el botón (RN-03.20).
   z.object({ type: z.literal("audio_end") }),
   // Mensaje escrito con "Prefiero escribir" (RN-03.24).

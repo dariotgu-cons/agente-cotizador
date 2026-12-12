@@ -1,6 +1,7 @@
 // Puente Gemini Live (T-2.2): SPEC-03 RN-03.5, RN-03.8, RN-03.12, RN-03.18 a RN-03.21, RN-03.23, RN-03.24; SPEC-04 RN-04.15.
 // El navegador nunca habla con Gemini (regla dura 4): este módulo vive en el servidor.
 import { GoogleGenAI, Modality, StartSensitivity, type LiveConnectConfig, type FunctionDeclaration } from "@google/genai";
+import type { AudioDump } from "./audio-dump.js";
 import type { FraseEspera } from "./frase-espera.js";
 import type { BridgeFactory, ClientMessage, ServerMessage, VoiceBridge } from "./protocol.js";
 
@@ -64,6 +65,8 @@ export interface BridgeOptions {
   getLimits?: () => Promise<Partial<VoiceLimits>>;
   /** Audio ya sintetizado de la frase de espera, o null si aún no está listo (RN-03.23). */
   fraseEspera?: () => FraseEspera | null;
+  /** Guarda el audio de salida de cada sesión (diagnóstico). Sin valor, no se guarda nada. */
+  dumpAudio?: (sessionId: string) => AudioDump;
   maxReintentos?: number;
   retryDelayMs?: number;
   /** Tiempos por etapa en ms (diagnóstico de latencia). Sin valor, no se mide nada. */
@@ -98,10 +101,13 @@ export function buildLiveConfig(
   systemPrompt: string,
   handle: string | null,
   declarations: FunctionDeclaration[],
+  voz?: string,
 ): LiveConnectConfig {
   return {
     responseModalities: [Modality.AUDIO],
     systemInstruction: systemPrompt,
+    // Sin voz fija Gemini elige una distinta por sesión (RN-03.1, `voz_paula`).
+    ...(voz ? { speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voz } } } } : {}),
     ...(declarations.length ? { tools: [{ functionDeclarations: declarations }] } : {}),
     // Menos sensible al inicio de voz: máquinas y golpes no deben cortar a Paula (RN-03.21).
     realtimeInputConfig: {
@@ -120,13 +126,14 @@ export function createGeminiConnector(o: {
   model: string;
   systemPrompt: string;
   declarations: FunctionDeclaration[];
+  voz?: string;
 }): LiveConnector {
   // El SDK usa `v1` por defecto y Live solo existe en `v1beta`: con `v1` el handshake responde 404.
   const ai = new GoogleGenAI({ apiKey: o.apiKey, httpOptions: { apiVersion: "v1beta" } });
   return async (handle, cb) => {
     const session = await ai.live.connect({
       model: o.model,
-      config: buildLiveConfig(o.systemPrompt, handle, o.declarations),
+      config: buildLiveConfig(o.systemPrompt, handle, o.declarations, o.voz),
       callbacks: {
         onmessage: (m) => cb.onmessage(m as unknown as LiveMessage),
         onerror: (e) => cb.onerror?.(e),
@@ -177,6 +184,7 @@ export function createGeminiLiveBridgeFactory(opts: BridgeOptions): BridgeFactor
     let textoCliente = "";
     let textoPaula = "";
     let deps: SessionDeps | null = null;
+    const dump = opts.dumpAudio?.(sessionId);
     let clienteRegistrado = false;
     // Medición de latencia (opts.timing): última energía de voz del cliente y fin del último toolResponse.
     let ultimaVozAt: number | null = null;
@@ -307,6 +315,7 @@ export function createGeminiLiveBridgeFactory(opts: BridgeOptions): BridgeFactor
     function enviarAudioPaula(data: string): void {
       // PCM16 a 24 kHz: 48 bytes por milisegundo.
       finReproduccionAt = Math.max(Date.now(), finReproduccionAt) + Buffer.byteLength(data, "base64") / 48;
+      dump?.add(data);
       send({ type: "audio", data });
     }
 
@@ -544,6 +553,9 @@ export function createGeminiLiveBridgeFactory(opts: BridgeOptions): BridgeFactor
           const r = correoPendiente;
           correoPendiente = null;
           r?.(msg.correo);
+        } else if (msg.type === "audio_stats") {
+          const { type: _type, ...stats } = msg;
+          console.log(`[voz] reproductor ${JSON.stringify(stats)}`);
         }
       },
       async close() {
@@ -555,6 +567,7 @@ export function createGeminiLiveBridgeFactory(opts: BridgeOptions): BridgeFactor
         vaciarCliente();
         vaciarPaula();
         link?.close();
+        await dump?.close().catch((err: unknown) => logVoiceError("volcado de audio", err));
         await cola;
       },
     };

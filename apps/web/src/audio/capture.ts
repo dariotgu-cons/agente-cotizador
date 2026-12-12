@@ -24,10 +24,13 @@ export async function startCapture(
   onChunk: (pcm: ArrayBuffer) => void,
   workletUrl = "/pcm-worklet.js",
 ): Promise<Capture> {
+  // Diagnóstico: `?eco=0` apaga la cancelación de eco para comparar en el celular. Por defecto, encendida:
+  // sin ella, en altavoz Paula puede oírse e interrumpirse (RN-03.8).
+  const eco = new URLSearchParams(globalThis.location?.search ?? "").get("eco") !== "0";
   let stream: MediaStream;
   try {
     stream = await navigator.mediaDevices.getUserMedia({
-      audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+      audio: { channelCount: 1, echoCancellation: eco, noiseSuppression: true, autoGainControl: true },
     });
   } catch (err) {
     const name = (err as { name?: string }).name;
