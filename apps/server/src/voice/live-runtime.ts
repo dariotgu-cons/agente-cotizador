@@ -2,7 +2,7 @@
 import { mensajes, createDb } from "@paula/db";
 import {
   buildSystemPrompt, cargarConfig, cargarReglas, createCatalogoRepo, createCotizacionRepo, crearConversacion,
-  ejecutarTool, functionDeclarations, leerCorreoValido, verCotizacion, type ToolDeps,
+  ejecutarTool, functionDeclarations, leerCorreoValido, ttlCache, verCotizacion, type ToolDeps,
 } from "@paula/agent";
 import type { Config } from "../config.js";
 import { DEFAULT_VOICE_LIMITS, createGeminiConnector, createGeminiLiveBridgeFactory } from "./gemini-live.js";
@@ -11,6 +11,11 @@ import { DEFAULT_LIMITS, type SessionLimits } from "./sessions.js";
 
 /** YYYY-MM-DD en America/El_Salvador. */
 const hoy = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/El_Salvador" }).format(new Date());
+
+// Cachés de TTL corto (la base está a ~140 ms por viaje). Nunca incluyen existencias (RN-06.4, RN-06.12).
+const TTL_CONFIG_MS = 10_000;
+const TTL_REGLAS_MS = 5_000;
+const TTL_IMAGENES_MS = 30_000;
 
 const num = (v: string | undefined, d: number) => {
   const n = Number(v);
@@ -23,10 +28,11 @@ export function createProductionRuntime(config: Config): {
   getSessionLimits: () => Promise<SessionLimits>;
 } {
   const { db } = createDb(config.DATABASE_URL);
+  const cargarConfigCache = ttlCache(TTL_CONFIG_MS, () => cargarConfig(db));
   return {
-    createBridge: buildBridgeFactory(config, db),
+    createBridge: buildBridgeFactory(config, db, cargarConfigCache),
     getSessionLimits: async () => {
-      const cfg = await cargarConfig(db);
+      const cfg = await cargarConfigCache();
       return {
         sesiones_por_ip_hora: num(cfg.sesiones_por_ip_hora, DEFAULT_LIMITS.sesiones_por_ip_hora),
         sesiones_simultaneas: num(cfg.sesiones_simultaneas, DEFAULT_LIMITS.sesiones_simultaneas),
@@ -35,17 +41,26 @@ export function createProductionRuntime(config: Config): {
   };
 }
 
-function buildBridgeFactory(config: Config, db: ReturnType<typeof createDb>["db"]): BridgeFactory {
+function buildBridgeFactory(
+  config: Config,
+  db: ReturnType<typeof createDb>["db"],
+  cargarConfigCache: () => Promise<Record<string, string>>,
+): BridgeFactory {
+  const reglasCache = ttlCache(TTL_REGLAS_MS, () => cargarReglas(db));
+  const imagenesCache = ttlCache(TTL_IMAGENES_MS, async () =>
+    new Map((await createCatalogoRepo(db).listarActivos()).map((p) => [p.sku, p.imagen_url])),
+  );
   return createGeminiLiveBridgeFactory({
+    timing: process.env.VOICE_TIMING === "1" ? (etapa, ms) => console.log(`[voz-t] ${etapa}: ${ms.toFixed(0)} ms`) : undefined,
     getLimits: async () => {
-      const cfg = await cargarConfig(db);
+      const cfg = await cargarConfigCache();
       return {
         silencio_seg: num(cfg.silencio_seg, DEFAULT_VOICE_LIMITS.silencio_seg),
         duracion_max_min: num(cfg.duracion_max_min, DEFAULT_VOICE_LIMITS.duracion_max_min),
       };
     },
     connect: async (handle, cb) => {
-      const cfg = await cargarConfig(db);
+      const cfg = await cargarConfigCache();
       const connector = createGeminiConnector({
         apiKey: config.GEMINI_API_KEY,
         model: config.GEMINI_LIVE_MODEL,
@@ -59,15 +74,14 @@ function buildBridgeFactory(config: Config, db: ReturnType<typeof createDb>["db"
       return connector(handle, cb);
     },
     createDeps: async ({ solicitarCorreo }) => {
-      const cfg = await cargarConfig(db);
-      const conversacionId = await crearConversacion(db);
+      const [cfg, conversacionId] = await Promise.all([cargarConfigCache(), crearConversacion(db)]);
       const iva_pct = cfg.iva_pct ?? "0.13";
       const deps: ToolDeps = {
         conversacionId,
         catalogo: createCatalogoRepo(db),
         productos: createCatalogoRepo(db),
-        cotizaciones: createCotizacionRepo(db, { iva_pct, hoy }),
-        reglas: () => cargarReglas(db),
+        cotizaciones: createCotizacionRepo(db, { iva_pct, hoy, reglas: reglasCache }),
+        reglas: reglasCache,
         config: {
           iva_pct,
           max_lineas: Number(cfg.max_lineas ?? 20),
@@ -84,8 +98,7 @@ function buildBridgeFactory(config: Config, db: ReturnType<typeof createDb>["db"
         ejecutar: (name, args) => ejecutarTool(deps, name, args),
         // Forma {lineas, totales} con imagen_url por línea (RN-04.10); sin existencias (RN-06.12).
         ver: async () => {
-          const c = await verCotizacion(deps);
-          const imgs = new Map((await deps.catalogo.listarActivos()).map((p) => [p.sku, p.imagen_url]));
+          const [c, imgs] = await Promise.all([verCotizacion(deps), imagenesCache()]);
           return { ...c, lineas: c.lineas.map((l) => ({ ...l, imagen_url: imgs.get(l.sku) ?? null })) };
         },
         guardar: async (m) => {

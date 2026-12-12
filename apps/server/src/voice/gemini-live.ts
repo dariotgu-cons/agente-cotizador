@@ -59,6 +59,8 @@ export interface BridgeOptions {
   getLimits?: () => Promise<VoiceLimits>;
   maxReintentos?: number;
   retryDelayMs?: number;
+  /** Tiempos por etapa en ms (diagnóstico de latencia). Sin valor, no se mide nada. */
+  timing?: (etapa: string, ms: number) => void;
 }
 
 export interface VoiceLimits {
@@ -154,6 +156,18 @@ export function createGeminiLiveBridgeFactory(opts: BridgeOptions): BridgeFactor
     let textoCliente = "";
     let textoPaula = "";
     let deps: SessionDeps | null = null;
+    // Medición de latencia (opts.timing): última energía de voz del cliente y fin del último toolResponse.
+    let ultimaVozAt: number | null = null;
+    let toolRespAt: number | null = null;
+    const medir = async <T>(etapa: string, fn: () => Promise<T>): Promise<T> => {
+      if (!opts.timing) return fn();
+      const t0 = performance.now();
+      try {
+        return await fn();
+      } finally {
+        opts.timing(etapa, performance.now() - t0);
+      }
+    };
     // Cola: garantiza orden de escritura en `mensajes` (CA-03.10).
     let cola: Promise<unknown> = Promise.resolve();
     const enCola = <T>(fn: () => Promise<T>): Promise<T> => {
@@ -261,7 +275,7 @@ export function createGeminiLiveBridgeFactory(opts: BridgeOptions): BridgeFactor
         (name === "actualizar_item" && o.actualizado === true) ||
         name === "ver_cotizacion"
       ) {
-        send({ type: "cotizacion_actualizada", cotizacion: await deps!.ver() });
+        send({ type: "cotizacion_actualizada", cotizacion: await medir("ver()", () => deps!.ver()) });
       } else if (name === "finalizar_cotizacion" && o.finalizada === true && typeof o.url === "string") {
         send({ type: "cotizacion_finalizada", url: o.url });
       }
@@ -270,14 +284,18 @@ export function createGeminiLiveBridgeFactory(opts: BridgeOptions): BridgeFactor
     async function atenderTools(calls: NonNullable<LiveMessage["toolCall"]>["functionCalls"]): Promise<void> {
       vaciarCliente();
       const responses: { id?: string; name?: string; response: Record<string, unknown> }[] = [];
+      const eventos: Promise<void>[] = [];
       for (const fc of calls ?? []) {
         const name = fc.name ?? "";
-        const salida = await deps!.ejecutar(name, fc.args ?? {});
+        const salida = await medir(`tool ${name}`, () => deps!.ejecutar(name, fc.args ?? {}));
         void guardar({ rol: "tool", tool: name, datos: { args: fc.args, salida } });
-        await emitirEventos(name, salida);
+        // Los eventos al navegador (p. ej. releer la cotización) no bloquean la respuesta a Gemini.
+        eventos.push(emitirEventos(name, salida));
         responses.push({ id: fc.id, name, response: { output: salida } as Record<string, unknown> });
       }
       link?.sendToolResponse(responses);
+      if (opts.timing) toolRespAt = performance.now();
+      await Promise.all(eventos);
     }
 
     function onMessage(from: LiveLink | null, m: LiveMessage): void {
@@ -289,7 +307,16 @@ export function createGeminiLiveBridgeFactory(opts: BridgeOptions): BridgeFactor
       const sc = m.serverContent;
       if (sc) {
         for (const p of sc.modelTurn?.parts ?? []) {
-          if (p.inlineData?.data) send({ type: "audio", data: p.inlineData.data });
+          if (p.inlineData?.data) {
+            if (opts.timing) {
+              const ahora = performance.now();
+              if (toolRespAt !== null) opts.timing("toolResponse -> primer audio (Gemini)", ahora - toolRespAt);
+              else if (ultimaVozAt !== null) opts.timing("ultima voz del cliente -> primer audio (Gemini+VAD)", ahora - ultimaVozAt);
+              toolRespAt = null;
+              ultimaVozAt = null;
+            }
+            send({ type: "audio", data: p.inlineData.data });
+          }
         }
         if (sc.inputTranscription?.text) {
           textoCliente += sc.inputTranscription.text;
@@ -356,12 +383,14 @@ export function createGeminiLiveBridgeFactory(opts: BridgeOptions): BridgeFactor
     // Arranque: Paula habla primero (RN-03.5).
     void (async () => {
       try {
-        limits = (await opts.getLimits?.().catch(() => undefined)) ?? DEFAULT_VOICE_LIMITS;
-        deps = await opts.createDeps({
-          sessionId,
-          solicitarCorreo: () => solicitarCorreo(),
-        });
-        (await abrir(null)).sendText(SALUDO_INICIAL);
+        // Límites y deps no dependen entre sí: en paralelo.
+        const [lim, d] = await Promise.all([
+          opts.getLimits?.().catch(() => undefined),
+          medir("arranque: createDeps", () => opts.createDeps({ sessionId, solicitarCorreo: () => solicitarCorreo() })),
+        ]);
+        limits = lim ?? DEFAULT_VOICE_LIMITS;
+        deps = d;
+        (await medir("arranque: conexion Gemini", () => abrir(null))).sendText(SALUDO_INICIAL);
         iniciarDuracion();
       } catch (err) {
         logVoiceError("arranque de sesion", err);
@@ -373,7 +402,13 @@ export function createGeminiLiveBridgeFactory(opts: BridgeOptions): BridgeFactor
       onClientMessage(msg: ClientMessage) {
         if (msg.type === "audio") {
           // La transcripción de entrada llega tarde: la voz real se detecta por energía (RN-03.11).
-          if (!despidiendo && hayVozPcm16(msg.data)) vozCliente();
+          if (!despidiendo && hayVozPcm16(msg.data)) {
+            vozCliente();
+            if (opts.timing) {
+              ultimaVozAt = performance.now();
+              toolRespAt = null;
+            }
+          }
           link?.sendAudio(msg.data);
         }
         else if (msg.type === "correo") {
