@@ -26,3 +26,48 @@ describe("VoiceClient interrupted (CA-03.2)", () => {
     expect(onEvent).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("Player scheduling (RN-03.8)", () => {
+  function fakeCtx() {
+    const starts: number[] = [];
+    const ctx = {
+      currentTime: 0,
+      state: "running",
+      destination: {},
+      createGain: () => ({ gain: { value: 0 }, connect: () => {} }),
+      createBuffer: (_c: number, len: number, rate: number) => ({
+        duration: len / rate,
+        copyToChannel: () => {},
+      }),
+      createBufferSource: () => ({
+        connect: () => {},
+        disconnect: () => {},
+        stop: () => {},
+        start: (t: number) => starts.push(t),
+        onended: null,
+      }),
+    };
+    return { ctx, starts };
+  }
+  it("aplica colchón inicial y encadena fragmentos sin huecos", async () => {
+    const { Player, INITIAL_BUFFER_S } = await import("./player.js");
+    const { ctx, starts } = fakeCtx();
+    const p = new Player();
+    (p as unknown as { ctx: unknown }).ctx = ctx;
+    const chunk = new Int16Array(2400).buffer; // 100 ms
+    p.enqueue(chunk);
+    p.enqueue(chunk);
+    expect(starts[0]).toBeCloseTo(INITIAL_BUFFER_S);
+    expect(starts[1]).toBeCloseTo(INITIAL_BUFFER_S + 0.1);
+  });
+  it("re-arma el colchón tras un vaciado de la cola", async () => {
+    const { Player, INITIAL_BUFFER_S } = await import("./player.js");
+    const { ctx, starts } = fakeCtx();
+    const p = new Player();
+    (p as unknown as { ctx: unknown }).ctx = ctx;
+    p.enqueue(new Int16Array(2400).buffer);
+    ctx.currentTime = 5;
+    p.enqueue(new Int16Array(2400).buffer);
+    expect(starts[1]).toBeCloseTo(5 + INITIAL_BUFFER_S);
+  });
+});
