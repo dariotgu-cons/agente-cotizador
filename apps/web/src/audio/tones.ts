@@ -19,7 +19,10 @@ const NOTAS: Record<Tone, readonly number[]> = {
 
 export class Tones {
   /** Usa el contexto del reproductor, ya desbloqueado por un gesto del usuario (iOS). */
-  constructor(private readonly context: () => AudioContext | null) {}
+  constructor(
+    private readonly context: () => AudioContext | null,
+    private readonly destination: () => AudioNode | null = () => null, // por donde suene Paula (?audio=)
+  ) {}
 
   play(tone: Tone): void {
     const ctx = this.context();
@@ -34,7 +37,7 @@ export class Tones {
       gain.gain.linearRampToValueAtTime(TONE_VOLUME, start + 0.01);
       gain.gain.linearRampToValueAtTime(0, start + NOTA_S);
       osc.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(this.destination() ?? ctx.destination);
       osc.start(start);
       osc.stop(start + NOTA_S);
     });

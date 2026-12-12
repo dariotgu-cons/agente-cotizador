@@ -17,6 +17,7 @@ export const clientMessageSchema = z.discriminatedUnion("type", [
     sample_rate: z.number().int().positive(),
     estado: z.string().max(20),
     cortes: z.number().int().nonnegative(),
+    variante: z.string().max(120).optional(), // `?audio=` activo en el navegador
   }),
   // "Presionar para hablar": el cliente soltó el botón (RN-03.20).
   z.object({ type: z.literal("audio_end") }),
