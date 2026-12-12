@@ -1,5 +1,6 @@
 import {
   type CotizacionVista,
+  type MensajeVista,
   type TarjetaVista,
   etiquetaDescuento,
   formatCantidad,
@@ -54,4 +55,27 @@ export function renderTotales(cot: CotizacionVista): { desglose: string; total: 
       `<div><dt>IVA</dt><dd>${esc(formatMoney(cot.iva))}</dd></div>`,
     total: esc(formatMoney(cot.total)),
   };
+}
+
+/** Transcripción de la conversación (RN-03.24). */
+export function renderMensajes(mensajes: MensajeVista[]): string {
+  return mensajes
+    .map(
+      (m) =>
+        `<li class="burbuja burbuja--${m.role}"><strong>${m.role === "paula" ? "Paula" : "Tú"}:</strong> ${esc(m.text)}</li>`,
+    )
+    .join("");
+}
+
+/** Mismo resumen que lee Paula antes de finalizar: líneas y total con IVA (RN-04.18). */
+export function renderResumen(cot: CotizacionVista): string {
+  return (
+    cot.lineas
+      .map(
+        (l) =>
+          `<li><span>${esc(formatCantidad(l.cantidad))} ${esc(l.unidad)} · ${esc(l.nombre)}</span>` +
+          `<span>${esc(formatMoney(l.neto))}</span></li>`,
+      )
+      .join("") + `<li class="resumen__total"><span>Total con IVA</span><span>${esc(formatMoney(cot.total))}</span></li>`
+  );
 }

@@ -33,14 +33,28 @@
             <input id="chk-continua" type="checkbox" role="switch" />
             <span>Conversación continua</span>
           </label>
+          <button id="btn-escribir" class="btn btn--secundario" type="button" aria-expanded="false" aria-controls="form-texto" hidden>Prefiero escribir</button>
           <button id="btn-reintentar" class="btn btn--primario" type="button" hidden>Reintentar</button>
           <button id="btn-terminar" class="btn btn--secundario" type="button" hidden>Terminar</button>
           <a id="btn-ver" class="btn btn--primario" href="#" hidden>Ver mi cotización</a>
         </section>
 
+        <ul id="mensajes" class="mensajes" aria-label="Conversación" aria-live="polite"></ul>
+
+        <form id="form-texto" class="escribir" novalidate hidden>
+          <label for="texto">Escribe tu mensaje a Paula</label>
+          <input id="texto" class="campo" type="text" maxlength="2000" autocomplete="off" enterkeyhint="send" />
+          <button class="btn btn--primario" type="submit">Enviar</button>
+        </form>
+
+        <section id="confirmacion" class="confirmacion" aria-label="Confirma tu cotización" hidden>
+          <ul id="resumen" class="resumen"></ul>
+          <button id="btn-confirmar" class="btn btn--primario" type="button">Confirmar cotización</button>
+        </section>
+
         <form id="form-correo" class="correo" novalidate hidden>
           <label for="correo">Escribe tu correo</label>
-          <input id="correo" type="email" inputmode="email" autocomplete="email" placeholder="nombre@dominio.com" />
+          <input id="correo" class="campo" type="email" inputmode="email" autocomplete="email" placeholder="nombre@dominio.com" />
           <p id="correo-error" class="correo__error" role="alert" hidden>Revisa el formato del correo (ej. nombre@dominio.com).</p>
           <button class="btn btn--primario" type="submit">Enviar correo</button>
         </form>

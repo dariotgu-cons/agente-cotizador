@@ -2,16 +2,20 @@ import { loadMicMode, saveMicMode, type MicMode } from "./audio/mic-mode.js";
 import { VoiceClient, type ServerEvent } from "./ws.js";
 import {
   type CotizacionVista,
+  type MensajeVista,
   type UiState,
   ESTADO_TEXTO,
   RESALTE_MS,
+  TEXTO_CONFIRMAR,
   TEXTO_PRESIONAR,
+  agregarMensaje,
+  esRechazo,
   esCorreoValido,
   lineasCambiadas,
   parseCotizacion,
   parseTarjetas,
 } from "./ui/model.js";
-import { renderLineas, renderTarjetas, renderTotales } from "./ui/render.js";
+import { renderLineas, renderMensajes, renderResumen, renderTarjetas, renderTotales } from "./ui/render.js";
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
 
@@ -28,6 +32,13 @@ const el = {
   reintentar: $("btn-reintentar"),
   terminar: $("btn-terminar"),
   ver: $("btn-ver") as unknown as HTMLAnchorElement,
+  escribir: $("btn-escribir"),
+  formTexto: $<HTMLFormElement>("form-texto"),
+  texto: $<HTMLInputElement>("texto"),
+  mensajes: $("mensajes"),
+  confirmacion: $("confirmacion"),
+  resumen: $("resumen"),
+  confirmar: $("btn-confirmar"),
   formCorreo: $<HTMLFormElement>("form-correo"),
   correo: $<HTMLInputElement>("correo"),
   correoError: $("correo-error"),
@@ -46,8 +57,39 @@ let correoGuardado: string | null = null;
 let terminando = false;
 let resalteTimer: ReturnType<typeof setTimeout> | undefined;
 let hablandoTimer: ReturnType<typeof setTimeout> | undefined;
+let mensajes: MensajeVista[] = [];
+let escribiendo = false;
+let porConfirmar = false;
 
 let estadoActual: UiState = "inicio";
+
+const enCurso = (): boolean => estadoActual === "conectando" || estadoActual === "escuchando" || estadoActual === "hablando";
+
+/** "Prefiero escribir" está disponible durante toda la conversación (RN-03.24). */
+function pintarEscritura(): void {
+  el.escribir.hidden = !enCurso();
+  el.escribir.setAttribute("aria-expanded", String(escribiendo));
+  el.formTexto.hidden = !enCurso() || !escribiendo;
+}
+
+/** Resumen con "Confirmar cotización" cuando Paula pide el sí (RN-04.18). */
+function pintarConfirmacion(): void {
+  const visible = enCurso() && porConfirmar && cotizacion !== null;
+  const aparece = visible && el.confirmacion.hidden;
+  el.confirmacion.hidden = !visible;
+  if (visible) el.resumen.innerHTML = renderResumen(cotizacion!);
+  if (aparece) el.confirmacion.scrollIntoView({ block: "nearest" });
+}
+
+/** Vuelve a "escuchando" cuando termina de sonar lo encolado. */
+function esperarFinDeAudio(): void {
+  clearTimeout(hablandoTimer);
+  hablandoTimer = setTimeout(() => {
+    if (!client || estadoActual !== "hablando") return;
+    if (client.player.playing) esperarFinDeAudio();
+    else setEstado("escuchando");
+  }, 400);
+}
 
 /** Botón, interruptor y texto según el modo de micrófono (RN-03.20). */
 function pintarMicrofono(): void {
@@ -80,7 +122,7 @@ function soltar(): void {
 function setEstado(s: UiState, mensaje?: string): void {
   estadoActual = s;
   el.orbe.dataset.estado = s;
-  const activo = s === "conectando" || s === "escuchando" || s === "hablando";
+  const activo = enCurso();
   el.hablar.hidden = s !== "inicio";
   el.aviso.hidden = s !== "inicio";
   el.terminar.hidden = !activo;
@@ -89,6 +131,8 @@ function setEstado(s: UiState, mensaje?: string): void {
   el.mensaje.hidden = !mensaje;
   el.mensaje.textContent = mensaje ?? "";
   pintarMicrofono();
+  pintarEscritura();
+  pintarConfirmacion();
 }
 
 function pintarCotizacion(resaltadas: ReadonlySet<string>): void {
@@ -106,12 +150,17 @@ function onEvent(e: ServerEvent): void {
       setEstado("escuchando");
       break;
     case "audio":
-      setEstado("hablando");
-      clearTimeout(hablandoTimer);
-      hablandoTimer = setTimeout(() => {
-        if (client && !client.player.playing) setEstado("escuchando");
-        else if (client) hablandoTimer = setTimeout(() => setEstado("escuchando"), 400);
-      }, 600);
+      if (estadoActual !== "hablando") setEstado("hablando");
+      esperarFinDeAudio();
+      break;
+    case "transcript":
+      mensajes = agregarMensaje(mensajes, e);
+      el.mensajes.innerHTML = renderMensajes(mensajes);
+      el.mensajes.scrollTop = el.mensajes.scrollHeight;
+      if (e.role === "user" && typeof e.text === "string" && esRechazo(e.text)) {
+        porConfirmar = false;
+        pintarConfirmacion();
+      }
       break;
     case "interrupted":
       setEstado("escuchando");
@@ -124,6 +173,8 @@ function onEvent(e: ServerEvent): void {
       const cambiadas = new Set(lineasCambiadas(cotizacion, next));
       cotizacion = next;
       pintarCotizacion(cambiadas);
+      porConfirmar = e.confirmar === true;
+      pintarConfirmacion();
       clearTimeout(resalteTimer);
       resalteTimer = setTimeout(() => pintarCotizacion(new Set()), RESALTE_MS);
       break;
@@ -133,6 +184,8 @@ function onEvent(e: ServerEvent): void {
       el.correo.focus();
       break;
     case "cotizacion_finalizada":
+      porConfirmar = false;
+      pintarConfirmacion();
       if (typeof e.url === "string") {
         el.ver.href = e.url;
         el.ver.hidden = false;
@@ -158,6 +211,9 @@ function finalizar(): void {
 async function iniciar(): Promise<void> {
   el.ayudaMic.hidden = true;
   terminando = false;
+  porConfirmar = false;
+  mensajes = [];
+  el.mensajes.innerHTML = "";
   setEstado("conectando");
   // Se pide el token y se arma /ws?token= (T-2.1). player.init() corre dentro de client.start(), aún en el gesto del usuario.
   let token: string;
@@ -229,6 +285,21 @@ el.hojaToggle.addEventListener("click", () => {
   const abierta = el.hoja.dataset.abierta !== "true";
   el.hoja.dataset.abierta = String(abierta);
   el.hojaToggle.setAttribute("aria-expanded", String(abierta));
+});
+el.escribir.addEventListener("click", () => {
+  escribiendo = !escribiendo;
+  pintarEscritura();
+  if (escribiendo) el.texto.focus();
+});
+el.formTexto.addEventListener("submit", (ev) => {
+  ev.preventDefault();
+  // si la sesión aún no está lista, el texto se queda en el campo
+  if (client?.sendTexto(el.texto.value)) el.texto.value = "";
+});
+el.confirmar.addEventListener("click", () => {
+  if (!client?.sendTexto(TEXTO_CONFIRMAR)) return;
+  porConfirmar = false;
+  pintarConfirmacion();
 });
 el.formCorreo.addEventListener("submit", (ev) => {
   ev.preventDefault();
