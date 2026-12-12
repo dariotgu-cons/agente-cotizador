@@ -97,7 +97,6 @@ export type MotivoRechazo =
   | "multiplo_invalido"
   | "cantidad_no_entera"
   | "cantidad_invalida"
-  | "cantidad_decimal_no_soportada"
   | "excede_existencia"
   | "limite_lineas"
   | "ya_en_cotizacion";
@@ -158,11 +157,9 @@ async function validarCantidad(
   if (Math.abs(cantidad * 1000 - Math.round(cantidad * 1000)) > 1e-6) return { ok: false, motivo: "cantidad_invalida" };
   const c = BigInt(Math.round(cantidad * 1000));
   if (!p.permite_decimal && !Number.isInteger(cantidad)) return { ok: false, motivo: "cantidad_no_entera" };
-  // El motor de precios solo calcula cantidades enteras (pendiente de decisión): error controlado, sin persistir.
-  if (!Number.isInteger(cantidad)) return { ok: false, motivo: "cantidad_decimal_no_soportada" };
   if (c < milesimas(p.cantidad_minima)) return { ok: false, motivo: "cantidad_minima", extra: { cantidad_minima: p.cantidad_minima } };
   const m = milesimas(p.multiplo);
-  if (m > 0n && c % m !== 0n) return { ok: false, motivo: "multiplo_invalido", extra: { multiplo: p.multiplo } };
+  if (m > 0n && !(p.permite_decimal && m === 1000n) && c % m !== 0n) return { ok: false, motivo: "multiplo_invalido", extra: { multiplo: p.multiplo } };
   if (c <= milesimas(p.existencia)) return { ok: true, sujeto: false }; // RN-06.5
   if (aceptar) return { ok: true, sujeto: true }; // RN-06.6 / RN-06.7
   const estado: EstadoInventario = estadoInventario(p.existencia, p.existencia_minima);

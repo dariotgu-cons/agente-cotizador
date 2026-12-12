@@ -34,3 +34,5 @@
 | DEC-30 | 2026-12-11 | Datos de contacto ficticios; todos los correos de ejemplo y de prueba usan @yopmail.com. Envío de correos queda para una segunda fase | Revisar bandejas de prueba sin cuentas reales |
 | DEC-31 | 2026-12-11 | Orden de fases: 0 base, 1 Paula por texto, 2 voz web, 3 panel admin, 4 página de cotización y publicación | Validar primero la lógica y luego el mayor riesgo (voz); el panel y la publicación después |
 | DEC-32 | 2026-12-11 | Node 26 LTS en lugar de 24 (ajusta DEC-03) | LTS vigente en diciembre de 2026; Node 26.15 instalado |
+| DEC-33 | 2026-12-11 | Con cantidades decimales, el bruto de cada línea se redondea a centavos mitad arriba (complementa RN-02.5) | Mantener todos los montos en centavos exactos |
+| DEC-34 | 2026-12-11 | En productos con permite_decimal, `multiplo` solo se valida si es mayor que 1; con multiplo 1 se acepta cualquier cantidad de hasta 3 decimales | Permitir 2.5 m³ sin que lo rechace la regla literal de multiplo_invalido |
