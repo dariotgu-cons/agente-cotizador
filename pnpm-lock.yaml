@@ -200,6 +200,15 @@ importers:
       '@fastify/websocket':
         specifier: ^11.3.8
         version: 11.3.8
+      '@google/genai':
+        specifier: ^3.9.0
+        version: 3.9.0
+      '@paula/agent':
+        specifier: workspace:*
+        version: link:../../packages/agent
+      '@paula/db':
+        specifier: workspace:*
+        version: link:../../packages/db
       fastify:
         specifier: ^5.0.0
         version: 5.12.8
