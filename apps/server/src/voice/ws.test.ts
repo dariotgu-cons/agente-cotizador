@@ -32,6 +32,15 @@ describe("POST /session y /ws (RN-03.13)", () => {
     expect(res.json().mensaje).toBe(LIMIT_MESSAGE);
   });
 
+  it("RN-03.13: detrás de un proxy cuenta por la IP de X-Forwarded-For, no por la del proxy", async () => {
+    app = buildApp({ getLimits: () => ({ sesiones_por_ip_hora: 1, sesiones_simultaneas: 99 }) });
+    const post = (ip: string) =>
+      app.inject({ method: "POST", url: "/session", headers: { "x-forwarded-for": ip } });
+    expect((await post("203.0.113.1")).statusCode).toBe(200);
+    expect((await post("203.0.113.2")).statusCode).toBe(200);
+    expect((await post("203.0.113.1")).statusCode).toBe(429);
+  });
+
   it("rechaza al exceder sesiones simultáneas", async () => {
     app = buildApp({ getLimits: () => ({ sesiones_por_ip_hora: 99, sesiones_simultaneas: 1 }) });
     expect((await app.inject({ method: "POST", url: "/session" })).statusCode).toBe(200);
