@@ -11,7 +11,7 @@ Definir los productos que Paula puede cotizar y cómo los encuentra cuando el cl
 - **RN-01.3** `precio_base` está en USD, sin IVA, con 2 decimales y es mayor que 0.
 - **RN-01.4** Cada producto tiene una unidad de venta obligatoria (unidad, saco, metro, m², m³, galón, caja).
 - **RN-01.5** Cada producto define `cantidad_minima` (por defecto 1) y `multiplo` (por defecto 1). Si `permite_decimal = false`, la cantidad debe ser entera.
-- **RN-01.6** Cada producto tiene `sinonimos`: las formas en que la gente lo dice en voz (ej. "block" para "Bloque de concreto 15 cm").
+- **RN-01.6** Cada producto tiene `sinonimos`: las formas en que la gente lo dice en voz (ej. "block" para "Bloque de concreto 15 cm"). Incluye términos regionales de El Salvador, por ejemplo "fierro" para varilla, validados con el operador (RN-03.25).
 - **RN-01.7** La búsqueda compara la consulta contra nombre, sinónimos y categoría, sin distinguir mayúsculas ni acentos, y devuelve como máximo `max_resultados_busqueda` productos ordenados por relevancia.
 - **RN-01.8** Si no hay coincidencias, la búsqueda devuelve una lista vacía y las categorías disponibles. Paula nunca menciona un producto que la búsqueda no devolvió.
 - **RN-01.9** Si hay varias coincidencias de un mismo producto base (ej. varilla 3/8 y 1/2), Paula pregunta cuál antes de agregarlo.
