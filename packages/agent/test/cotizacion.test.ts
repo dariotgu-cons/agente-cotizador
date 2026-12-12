@@ -180,13 +180,25 @@ describe("tools de cotización", () => {
     expect(data.map((p) => p.existencia)).toEqual(antes);
   });
 
-  it("CA-02.7 escalar a humano marca escalada sin tocar montos", async () => {
+  it("escalar_a_humano marca escalada y no cambia montos (parte automatizable de CA-02.7)", async () => {
     const { deps, repo } = setup();
     await agregarItem(deps, { sku: "CEM-001", cantidad: 10 });
     const antes = await verCotizacion(deps);
     expect(await escalarAHumano(deps, { motivo: "pidió descuento" })).toEqual({ escalada: true });
     expect(repo.escaladas).toEqual(["pidió descuento"]);
     expect(await verCotizacion(deps)).toEqual(antes);
+  });
+
+  it("cantidades inválidas no se persisten ni lanzan", async () => {
+    const { deps, repo } = setup();
+    expect(await agregarItem(deps, { sku: "CEM-001", cantidad: 2.0004 })).toMatchObject({ agregado: false, motivo: "cantidad_invalida" });
+    expect(await agregarItem(deps, { sku: "CEM-001", cantidad: 2.0001 })).toMatchObject({ agregado: false });
+    expect(await agregarItem(deps, { sku: "CEM-004", cantidad: 2.5 })).toMatchObject({ agregado: false, motivo: "cantidad_decimal_no_soportada" });
+    expect(repo.borradores.size).toBe(0);
+    await agregarItem(deps, { sku: "CEM-004", cantidad: 2 });
+    expect(await agregarItem(deps, { sku: "CEM-004", cantidad: 0.5, modo: "sumar" })).toMatchObject({ agregado: false });
+    expect(await actualizarItem(deps, { sku: "CEM-004", cantidad: 1.5 })).toMatchObject({ actualizado: false, motivo: "cantidad_decimal_no_soportada" });
+    expect(repo.borradores.get("c1")!.lineas[0]!.cantidad).toBe(2);
   });
 
   it("valida entradas con Zod", async () => {

@@ -96,6 +96,8 @@ export type MotivoRechazo =
   | "cantidad_minima"
   | "multiplo_invalido"
   | "cantidad_no_entera"
+  | "cantidad_invalida"
+  | "cantidad_decimal_no_soportada"
   | "excede_existencia"
   | "limite_lineas"
   | "ya_en_cotizacion";
@@ -152,8 +154,12 @@ async function validarCantidad(
   cantidad: number,
   aceptar: boolean,
 ): Promise<Validacion> {
-  const c = milesimas(cantidad);
-  if (!p.permite_decimal && c % 1000n !== 0n) return { ok: false, motivo: "cantidad_no_entera" };
+  // Exactitud en milésimas: más de 3 decimales no es una cantidad válida.
+  if (Math.abs(cantidad * 1000 - Math.round(cantidad * 1000)) > 1e-6) return { ok: false, motivo: "cantidad_invalida" };
+  const c = BigInt(Math.round(cantidad * 1000));
+  if (!p.permite_decimal && !Number.isInteger(cantidad)) return { ok: false, motivo: "cantidad_no_entera" };
+  // El motor de precios solo calcula cantidades enteras (pendiente de decisión): error controlado, sin persistir.
+  if (!Number.isInteger(cantidad)) return { ok: false, motivo: "cantidad_decimal_no_soportada" };
   if (c < milesimas(p.cantidad_minima)) return { ok: false, motivo: "cantidad_minima", extra: { cantidad_minima: p.cantidad_minima } };
   const m = milesimas(p.multiplo);
   if (m > 0n && c % m !== 0n) return { ok: false, motivo: "multiplo_invalido", extra: { multiplo: p.multiplo } };
@@ -179,7 +185,7 @@ async function buscarProducto(deps: CotizacionDeps, sku: string): Promise<Produc
 }
 
 function sumar(a: number, b: number): number {
-  return Number(milesimas(a) + milesimas(b)) / 1000;
+  return a + b; // el resultado se valida en validarCantidad (exactitud en milésimas)
 }
 
 export async function agregarItem(deps: CotizacionDeps, raw: unknown) {
@@ -208,8 +214,8 @@ export async function agregarItem(deps: CotizacionDeps, raw: unknown) {
   };
   if (idx >= 0) lineas[idx] = nueva;
   else lineas.push(nueva);
+  const calc = await calcular(deps, lineas); // calcular primero; persistir solo si no falla
   await deps.cotizaciones.guardarLineas(deps.conversacionId, lineas);
-  const calc = await calcular(deps, lineas);
   return { agregado: true as const, linea: calc.lineas.find((l) => l.sku === sku)!, totales: calc.totales };
 }
 
@@ -235,8 +241,9 @@ export async function actualizarItem(deps: CotizacionDeps, raw: unknown) {
     if (!v.ok) return rechazo(v.motivo, v.extra);
     lineas[idx] = { ...lineas[idx]!, cantidad, sujeto_disponibilidad: v.sujeto };
   }
+  const { totales } = await calcular(deps, lineas);
   await deps.cotizaciones.guardarLineas(deps.conversacionId, lineas);
-  return { actualizado: true as const, totales: (await calcular(deps, lineas)).totales };
+  return { actualizado: true as const, totales };
 }
 
 export async function verCotizacion(deps: CotizacionDeps, raw: unknown = {}) {
