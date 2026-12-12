@@ -1,5 +1,5 @@
 import { startCapture, type Capture } from "./audio/capture.js";
-import { loadMicMode, parseMicMode, saveMicMode, type MicMode } from "./audio/mic-mode.js";
+import { DEFAULT_MIC_MODE, loadMicMode, parseMicMode, saveMicMode, type MicMode } from "./audio/mic-mode.js";
 import { Player } from "./audio/player.js";
 import { TONE_TAIL_MS, Tones } from "./audio/tones.js";
 
@@ -45,7 +45,8 @@ export class VoiceClient {
   readonly tones = new Tones(() => this.player.context);
 
   private choice: MicMode | null = loadMicMode();
-  private micMode: MicMode = this.choice ?? "presionar";
+  private micMode: MicMode = this.choice ?? DEFAULT_MIC_MODE;
+  private captureError: Error | null = null;
   private isReady = false;
   private isPressed = false;
   private draining = 0; // soltado, pero aún saliendo el último fragmento
@@ -60,6 +61,11 @@ export class VoiceClient {
 
   get ready(): boolean {
     return this.isReady;
+  }
+
+  /** Por qué no hay micrófono; la conversación sigue por texto (RN-03.17, RN-03.24). */
+  get micError(): Error | null {
+    return this.captureError;
   }
 
   get pressed(): boolean {
@@ -130,11 +136,8 @@ export class VoiceClient {
         if (escuchando) this.send({ type: "audio", data: bytesToBase64(pcm) });
       });
     } catch (err) {
-      socket.onclose = null;
-      socket.close();
-      this.socket = null;
-      this.player.interrupt();
-      throw err;
+      // sin micrófono la sesión no se cierra: se conversa por texto (CA-03.17)
+      this.captureError = err instanceof Error ? err : new Error(String(err));
     }
   }
 
@@ -153,8 +156,8 @@ export class VoiceClient {
       this.player.enqueue(base64ToBytes(event.data));
     } else if (event.type === "ready") {
       this.isReady = true;
-      this.micMode = this.choice ?? parseMicMode(event.modo_microfono) ?? "presionar";
-      if (this.micMode === "continua") this.tones.play("inicio_escucha");
+      this.micMode = this.choice ?? parseMicMode(event.modo_microfono) ?? DEFAULT_MIC_MODE;
+      if (this.micMode === "continua" && !this.captureError) this.tones.play("inicio_escucha");
     } else if (event.type === "transcript") {
       // en continua no hay botón: la espera se cuenta desde lo último que dijo el cliente
       if (event.role === "paula") this.clearProcessing();

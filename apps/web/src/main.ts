@@ -1,4 +1,5 @@
-import { loadMicMode, saveMicMode, type MicMode } from "./audio/mic-mode.js";
+import { MicDeniedError } from "./audio/capture.js";
+import { DEFAULT_MIC_MODE, loadMicMode, saveMicMode, type MicMode } from "./audio/mic-mode.js";
 import { VoiceClient, type ServerEvent } from "./ws.js";
 import {
   type CotizacionVista,
@@ -8,6 +9,7 @@ import {
   RESALTE_MS,
   TEXTO_CONFIRMAR,
   TEXTO_PRESIONAR,
+  TEXTO_SOLO_TEXTO,
   agregarMensaje,
   esRechazo,
   esCorreoValido,
@@ -93,18 +95,20 @@ function esperarFinDeAudio(): void {
 
 /** Botón, interruptor y texto según el modo de micrófono (RN-03.20). */
 function pintarMicrofono(): void {
-  const modo: MicMode = client?.mode ?? loadMicMode() ?? "presionar";
+  const modo: MicMode = client?.mode ?? loadMicMode() ?? DEFAULT_MIC_MODE;
+  const sinMic = client?.micError != null;
   const enSesion = estadoActual === "escuchando" || estadoActual === "hablando";
-  const conBoton = enSesion && modo === "presionar" && client?.ready === true;
+  const conBoton = enSesion && !sinMic && modo === "presionar" && client?.ready === true;
   const presionado = client?.pressed === true;
   el.continua.checked = modo === "continua";
-  el.modo.hidden = estadoActual === "error" || estadoActual === "fin";
+  el.modo.hidden = sinMic || estadoActual === "error" || estadoActual === "fin";
   el.ptt.hidden = !conBoton;
   el.ptt.setAttribute("aria-pressed", String(presionado));
   el.ptt.textContent = presionado ? "Suelta para enviar" : "Presionar para hablar";
   const reposo = conBoton && !presionado && estadoActual === "escuchando";
-  el.orbe.dataset.reposo = String(reposo);
-  el.estado.textContent = reposo ? TEXTO_PRESIONAR : ESTADO_TEXTO[estadoActual];
+  const soloTexto = sinMic && estadoActual === "escuchando";
+  el.orbe.dataset.reposo = String(reposo || soloTexto);
+  el.estado.textContent = soloTexto ? TEXTO_SOLO_TEXTO : reposo ? TEXTO_PRESIONAR : ESTADO_TEXTO[estadoActual];
 }
 
 function presionar(): void {
@@ -128,6 +132,7 @@ function setEstado(s: UiState, mensaje?: string): void {
   el.terminar.hidden = !activo;
   el.reintentar.hidden = s !== "error";
   if (!activo) el.formCorreo.hidden = true;
+  if (s === "fin" || s === "error") el.ayudaMic.hidden = true;
   el.mensaje.hidden = !mensaje;
   el.mensaje.textContent = mensaje ?? "";
   pintarMicrofono();
@@ -242,14 +247,18 @@ async function iniciar(): Promise<void> {
     await c.start();
   } catch (err) {
     client = null;
-    const denegado = err instanceof DOMException && (err.name === "NotAllowedError" || err.name === "SecurityError");
-    if (denegado) {
-      setEstado("inicio", "No pudimos usar tu micrófono.");
-      el.ayudaMic.hidden = false; // RN-03.17
-    } else {
-      setEstado("inicio", err instanceof Error ? err.message : "No se pudo conectar con Paula.");
-    }
+    setEstado("inicio", err instanceof Error ? err.message : "No se pudo conectar con Paula.");
+    return;
   }
+  if (client === c && c.micError) seguirPorTexto(c.micError);
+}
+
+/** Sin micrófono la conversación sigue por texto (RN-03.17, RN-03.24). */
+function seguirPorTexto(error: Error): void {
+  escribiendo = true;
+  setEstado(estadoActual);
+  el.ayudaMic.hidden = !(error instanceof MicDeniedError);
+  el.texto.focus();
 }
 
 el.hablar.addEventListener("click", () => void iniciar());

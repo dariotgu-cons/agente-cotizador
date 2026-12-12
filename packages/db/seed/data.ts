@@ -77,7 +77,8 @@ export const CONFIG: Record<string, string> = {
   duracion_max_min: "15",
   sesiones_por_ip_hora: "5",
   sesiones_simultaneas: "3",
-  modo_microfono_defecto: "presionar", // DEC-36
+  modo_microfono_defecto: "continua", // DEC-40
+  umbral_voz: "500", // RN-03.21
   espera_tool_ms: "1500", // RN-03.23
   contacto_telefono: "+503 2200-0000",
   contacto_correo: "ventas.materialeshorizonte@yopmail.com", // DEC-30

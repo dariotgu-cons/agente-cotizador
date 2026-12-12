@@ -454,6 +454,27 @@ describe("silencios y duración (RN-03.11, RN-03.12)", () => {
     }
   });
 
+  it("RN-03.11/RN-03.21: un golpe sin palabras no apaga el '¿sigues ahí?' ni reinicia los avisos", async () => {
+    vi.useFakeTimers();
+    try {
+      const s = setup({ limits: { silencio_seg: 10, duracion_max_min: 15 } });
+      await vi.advanceTimersByTimeAsync(5);
+      const golpe = () => s.bridge.onClientMessage({ type: "audio", data: pcm(4000) });
+      for (let aviso = 0; aviso < 3; aviso++) {
+        paulaTermina(s);
+        await vi.advanceTimersByTimeAsync(5_000);
+        await golpe();
+        await vi.advanceTimersByTimeAsync(9_000);
+        expect(s.links[0]!.link.texts.length).toBe(aviso + 1); // se cuenta desde el golpe
+        await vi.advanceTimersByTimeAsync(1_500);
+        expect(s.links[0]!.link.texts.length).toBe(aviso + 2);
+      }
+      expect(s.links[0]!.link.texts.at(-1)).toMatch(/despídete/i);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("CA-03.5: a los 14 min propone finalizar; a los 15 min la sesión se cierra", async () => {
     vi.useFakeTimers();
     try {

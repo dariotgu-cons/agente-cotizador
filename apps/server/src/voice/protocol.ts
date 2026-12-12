@@ -18,8 +18,8 @@ export const clientMessageSchema = z.discriminatedUnion("type", [
 ]);
 export type ClientMessage = z.infer<typeof clientMessageSchema>;
 
-/** `modo_microfono_defecto` de `configuracion` (SPEC-03, DEC-36). */
-export const modoMicrofonoSchema = z.enum(["presionar", "continua"]).catch("presionar");
+/** `modo_microfono_defecto` de `configuracion` (SPEC-03, DEC-40). */
+export const modoMicrofonoSchema = z.enum(["presionar", "continua"]).catch("continua");
 export type ModoMicrofono = z.infer<typeof modoMicrofonoSchema>;
 
 export type ServerMessage =

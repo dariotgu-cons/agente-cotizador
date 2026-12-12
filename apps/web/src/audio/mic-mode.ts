@@ -1,6 +1,8 @@
-// Modo de micrófono (RN-03.20, DEC-36): "presionar" por defecto; la última elección se recuerda en el dispositivo.
+// Modo de micrófono (RN-03.20, DEC-40): "continua" por defecto; la última elección se recuerda en el dispositivo.
 
 export type MicMode = "presionar" | "continua";
+
+export const DEFAULT_MIC_MODE: MicMode = "continua";
 
 const KEY = "paula.modo_microfono";
 

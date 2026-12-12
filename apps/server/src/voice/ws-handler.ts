@@ -14,7 +14,7 @@ import {
 export function wsRoutes(
   store: SessionStore,
   createBridge?: BridgeFactory,
-  getModoMicrofono: () => Promise<ModoMicrofono> = async () => "presionar",
+  getModoMicrofono: () => Promise<ModoMicrofono> = async () => "continua",
 ) {
   return async (app: FastifyInstance): Promise<void> => {
     await app.register(websocket);
@@ -64,7 +64,7 @@ export function wsRoutes(
           void bridge?.close("cliente_desconectado");
         });
         void getModoMicrofono()
-          .catch((): ModoMicrofono => "presionar")
+          .catch((): ModoMicrofono => "continua")
           .then((modo_microfono) => send({ type: "ready", modo_microfono }));
       },
     );
