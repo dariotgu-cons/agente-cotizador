@@ -243,35 +243,51 @@ async function iniciar(): Promise<void> {
   terminando = false;
   porConfirmar = false;
   asesoraPedida = false;
-  setEstado("conectando");
-  // Se pide el token y se arma /ws?token= (T-2.1). player.init() corre dentro de client.start(), aún en el gesto del usuario.
-  let token: string;
-  try {
-    const res = await fetch("/session", { method: "POST" });
-    const body = (await res.json()) as { token?: string; mensaje?: string };
-    if (!res.ok || !body.token) {
-      setEstado("inicio", body.mensaje ?? "No se pudo iniciar la sesión. Intenta de nuevo.");
-      return;
-    }
-    token = body.token;
-  } catch {
-    setEstado("inicio", "No se pudo iniciar la sesión. Intenta de nuevo.");
-    return;
-  }
-  limpiarPantalla(); // solo con la sesión concedida: si se rechaza, el enlace anterior sigue ahí
-  const proto = location.protocol === "https:" ? "wss:" : "ws:";
   const c = new VoiceClient({
-    url: `${proto}//${location.host}/ws?token=${encodeURIComponent(token)}`,
     onEvent,
     onClose: () => {
       if (!terminando && client === c) setEstado("error");
     },
   });
   client = c;
-  try {
-    await c.start();
-  } catch (err) {
+  setEstado("conectando");
+  /** La sesión no llegó a abrirse; nada que hacer si "Terminar" se adelantó. */
+  const abandonar = (mensaje: string): void => {
+    if (client !== c) return;
     client = null;
+    c.discard();
+    setEstado("inicio", mensaje);
+  };
+  // El micrófono va primero, aún en el gesto del usuario: Paula saluda en cuanto se abre /ws (CA-03.1).
+  try {
+    await c.prepare();
+  } catch {
+    abandonar("No se pudo preparar el audio. Intenta de nuevo.");
+    return;
+  }
+  if (client !== c) return;
+  // El token se pide después del permiso: caduca en 60 s y el cliente puede tardar en contestar (T-2.1).
+  let token: string;
+  try {
+    const res = await fetch("/session", { method: "POST" });
+    const body = (await res.json()) as { token?: string; mensaje?: string };
+    if (!res.ok || !body.token) {
+      abandonar(body.mensaje ?? "No se pudo iniciar la sesión. Intenta de nuevo.");
+      return;
+    }
+    token = body.token;
+  } catch {
+    abandonar("No se pudo iniciar la sesión. Intenta de nuevo.");
+    return;
+  }
+  if (client !== c) return;
+  limpiarPantalla(); // solo con la sesión concedida: si se rechaza, el enlace anterior sigue ahí
+  const proto = location.protocol === "https:" ? "wss:" : "ws:";
+  try {
+    await c.start(`${proto}//${location.host}/ws?token=${encodeURIComponent(token)}`);
+  } catch (err) {
+    if (client !== c) return;
+    client = null; // el cierre del socket suelta audio y micrófono, tras el tono de error (RN-03.22)
     setEstado("inicio", err instanceof Error ? err.message : "No se pudo conectar con Paula.");
     return;
   }

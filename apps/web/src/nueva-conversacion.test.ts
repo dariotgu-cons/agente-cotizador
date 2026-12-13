@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ServerEvent, VoiceClientOptions } from "./ws.js";
 
 const sesiones = vi.hoisted(() => [] as VoiceClientOptions[]);
+const pasos = vi.hoisted(() => [] as string[]);
 
 vi.mock("./ws.js", () => ({
   VoiceClient: class {
@@ -17,7 +18,9 @@ vi.mock("./ws.js", () => ({
     constructor(opts: VoiceClientOptions) {
       sesiones.push(opts);
     }
-    start = async () => {};
+    prepare = async () => void pasos.push("microfono");
+    start = async (url: string) => void pasos.push(`ws ${url}`);
+    discard = () => void pasos.push("descartar");
     stop = () => {};
     drain = async () => {};
     sendTexto = () => true;
@@ -64,7 +67,8 @@ beforeEach(async () => {
   vi.resetModules();
   sesiones.length = 0;
   els = new Map([...html.matchAll(/<\w+\b[^>]*\bid="([\w-]+)"[^>]*>/g)].map((m) => [m[1]!, new FakeElement(m[0])]));
-  fetchMock.mockReset().mockResolvedValue(conToken);
+  pasos.length = 0;
+  fetchMock.mockReset().mockImplementation(async () => (pasos.push("sesion"), conToken));
   vi.stubGlobal("document", { getElementById: $, addEventListener: () => {} });
   vi.stubGlobal("location", { protocol: "https:", host: "x" });
   vi.stubGlobal("HTMLImageElement", class {});
@@ -131,5 +135,30 @@ describe("T-2.8 iniciar otra conversación al cerrarse la sesión", () => {
     expect($("mensaje").textContent).toContain("atendiendo");
     expect($("btn-ver").hidden).toBe(false);
     expect($("lineas").innerHTML).toContain("Cemento");
+  });
+});
+
+describe("T-2.4 el micrófono antes del saludo (CA-03.1, RN-03.4)", () => {
+  it("pide el micrófono, después la sesión y al final abre /ws", async () => {
+    $("btn-hablar").click();
+    await asentar();
+    expect(pasos).toEqual(["microfono", "sesion", "ws wss://x/ws?token=t"]);
+  });
+
+  it("sesión rechazada: suelta el micrófono y no abre /ws", async () => {
+    fetchMock.mockResolvedValue({ ok: false, json: async () => ({ mensaje: "ocupada" }) });
+    $("btn-hablar").click();
+    await asentar();
+    expect(pasos).toEqual(["microfono", "descartar"]);
+    expect($("mensaje").textContent).toBe("ocupada");
+    expect($("btn-hablar").hidden).toBe(false);
+  });
+
+  it("Terminar antes de tener la sesión no abre /ws", async () => {
+    $("btn-hablar").click();
+    $("btn-terminar").click();
+    await asentar();
+    expect(pasos).not.toContain("ws wss://x/ws?token=t");
+    expect($("btn-nueva").hidden).toBe(false);
   });
 });
