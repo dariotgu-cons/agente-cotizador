@@ -39,3 +39,8 @@ Meta: desde el celular, el cliente cotiza hablando con Paula y ve la cotización
 - Specs: SPEC-03 RN-03.4, RN-03.6
 - Archivos: `apps/web/index.html`, `src/main.ts`
 - Hecho cuando: al cerrarse la sesión aparece "Iniciar otra conversación", que abre una sesión nueva sin recargar y con la pantalla limpia; el enlace de la cotización finalizada sigue visible hasta pulsarlo.
+
+## T-2.9 Menos repetición al agregar productos
+- Specs: SPEC-04 RN-04.2, RN-04.3, RN-04.17, RN-04.18; SPEC-01 (flujo principal); DEC-37, DEC-44
+- Archivos: `packages/agent/src/prompt.ts`
+- Hecho cuando: un producto definido con cantidad se agrega sin pedir confirmación, Paula lo reconoce en una frase sin repetir la lista, y la lista se lee solo en la confirmación final (CA-04.13, CA-04.18).
