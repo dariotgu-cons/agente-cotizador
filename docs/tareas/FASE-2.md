@@ -44,3 +44,8 @@ Meta: desde el celular, el cliente cotiza hablando con Paula y ve la cotización
 - Specs: SPEC-04 RN-04.2, RN-04.3, RN-04.17, RN-04.18; SPEC-01 (flujo principal); DEC-37, DEC-44
 - Archivos: `packages/agent/src/prompt.ts`
 - Hecho cuando: un producto definido con cantidad se agrega sin pedir confirmación, Paula lo reconoce en una frase sin repetir la lista, y la lista se lee solo en la confirmación final (CA-04.13, CA-04.18).
+
+## T-2.11 Sin montos por producto ni confirmaciones de más
+- Specs: SPEC-04 RN-04.2, RN-04.3, RN-04.7, RN-04.17, RN-04.18, RN-04.18a; DEC-46
+- Archivos: `packages/agent/src/prompt.ts`
+- Hecho cuando: Paula no dice montos por producto salvo que se los pidan; la revisión final es única, con todas las líneas y el total; tras un cambio dice solo lo cambiado y el total; al finalizar solo menciona el enlace y se despide; un producto exacto con cantidad se agrega sin confirmar (CA-04.13, CA-04.14, CA-04.19, CA-04.20, CA-04.21).

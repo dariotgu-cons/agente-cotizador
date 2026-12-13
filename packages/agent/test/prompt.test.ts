@@ -36,7 +36,7 @@ describe("tools del agente de texto", () => {
 
 describe("confirmación antes de finalizar (RN-04.18, RN-04.18a, CA-04.14)", () => {
   it("manda leer líneas y total con IVA, preguntar y esperar el sí", () => {
-    for (const t of ["ver_cotizacion", "¿la confirmamos?", "más de 3 líneas", "las 3 primeras", "IVA incluido", "Confirmar cotización"]) {
+    for (const t of ["ver_cotizacion", "¿la confirmamos?", "IVA incluido", "Confirmar cotización"]) {
       expect(prompt).toContain(t);
     }
   });
@@ -56,5 +56,29 @@ describe("menos repetición (RN-04.2, RN-04.17, CA-04.13, CA-04.18, DEC-44)", ()
     expect(prompt).toContain("el total con IVA incluido queda en");
     expect(prompt).toContain("No repitas la lista");
     expect(prompt).toContain("solo en la confirmación final");
+  });
+});
+
+describe("sin montos por producto ni repeticiones (RN-04.2, RN-04.7, RN-04.17, RN-04.18, DEC-46)", () => {
+  it("no dicta montos por producto salvo que el cliente los pida (CA-04.19)", () => {
+    expect(prompt).toContain("NO digas precios unitarios ni montos por producto, salvo que el cliente los pida");
+    expect(prompt).not.toContain("total de línea");
+  });
+  it("revisión final única con todas las líneas y el total (CA-04.14)", () => {
+    expect(prompt).toContain("TODAS las líneas, solo producto y cantidad");
+    expect(prompt).toContain("una sola vez");
+    expect(prompt).not.toContain("las 3 primeras");
+  });
+  it("tras un cambio en la revisión dice solo lo cambiado y el total (CA-04.20)", () => {
+    expect(prompt).toContain("di SOLO lo que cambió y el total con IVA incluido");
+    expect(prompt).not.toContain("repite la confirmación");
+  });
+  it("al finalizar solo menciona el enlace y se despide (CA-04.21)", () => {
+    expect(prompt).toContain("di ÚNICAMENTE que el enlace de su cotización está en pantalla y despídete");
+    expect(prompt).not.toContain("lee el folio");
+  });
+  it("producto exacto con cantidad se agrega sin confirmar, aunque llegue en varias frases (CA-04.13)", () => {
+    expect(prompt).toContain("en una o en varias frases");
+    expect(prompt).toContain('Nunca preguntes "¿es correcto?"');
   });
 });
