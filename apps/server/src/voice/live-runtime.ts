@@ -4,6 +4,7 @@ import {
   buildSystemPrompt, cargarConfig, cargarReglas, createCatalogoRepo, createCotizacionRepo, crearConversacion,
   ejecutarTool, functionDeclarations, leerCorreoValido, ttlCache, verCotizacion, type ToolDeps,
 } from "@paula/agent";
+import { DEFAULT_ADMIN_SETTINGS, type AdminSettings } from "../admin/settings.js";
 import type { Config } from "../config.js";
 import { createAudioDump } from "./audio-dump.js";
 import { DEFAULT_VOICE_LIMITS, createGeminiConnector, createGeminiLiveBridgeFactory } from "./gemini-live.js";
@@ -32,6 +33,8 @@ const num = (v: string | undefined, d: number) => {
 export function createProductionRuntime(config: Config): {
   createBridge: BridgeFactory;
   getSessionLimits: () => Promise<SessionLimits>;
+  getAdminSettings: () => Promise<AdminSettings>;
+  db: ReturnType<typeof createDb>["db"];
 } {
   const { db } = createDb(config.DATABASE_URL);
   const cargarConfigCache = ttlCache(TTL_CONFIG_MS, () => cargarConfig(db));
@@ -44,6 +47,15 @@ export function createProductionRuntime(config: Config): {
         sesiones_simultaneas: num(cfg.sesiones_simultaneas, DEFAULT_LIMITS.sesiones_simultaneas),
       };
     },
+    getAdminSettings: async () => {
+      const cfg = await cargarConfigCache();
+      return {
+        sesion_horas: num(cfg.sesion_horas, DEFAULT_ADMIN_SETTINGS.sesion_horas),
+        max_intentos_login: num(cfg.max_intentos_login, DEFAULT_ADMIN_SETTINGS.max_intentos_login),
+        bloqueo_minutos: num(cfg.bloqueo_minutos, DEFAULT_ADMIN_SETTINGS.bloqueo_minutos),
+      };
+    },
+    db,
   };
 }
 
