@@ -43,11 +43,50 @@ export interface Filtros {
   activo: string;
 }
 
-export type Ruta = { vista: "login" } | { vista: "lista" } | { vista: "nuevo" } | { vista: "producto"; sku: string };
+export interface CotizacionResumen {
+  folio: string;
+  fecha: string;
+  cliente: string | null;
+  empresa: string | null;
+  total: string;
+  estado: "enviada" | "aceptada" | "vencida";
+  vigente_hasta: string | null;
+  sujeto_disponibilidad: boolean;
+}
+
+export interface Cotizacion extends Omit<CotizacionResumen, "sujeto_disponibilidad"> {
+  subtotal_neto: string;
+  iva: string;
+  /** Fracción decimal: "0.1300" es 13%. */
+  iva_pct: string | null;
+  url_publica: string;
+  lineas: {
+    sku: string;
+    nombre: string;
+    unidad: string;
+    cantidad: string;
+    precio_unitario: string;
+    bruto: string;
+    pct_descuento: string;
+    descuento: string;
+    neto: string;
+    sujeto_disponibilidad: boolean;
+  }[];
+  mensajes: { rol: "cliente" | "paula"; contenido: string; fecha: string }[];
+}
+
+export type Ruta =
+  | { vista: "login" }
+  | { vista: "lista" }
+  | { vista: "nuevo" }
+  | { vista: "producto"; sku: string }
+  | { vista: "cotizaciones" }
+  | { vista: "cotizacion"; folio: string };
 
 export function ruta(pathname: string): Ruta {
   const [, , seccion, sku] = pathname.split("/");
   if (seccion === "login") return { vista: "login" };
+  if (seccion === "cotizaciones") return sku ? { vista: "cotizacion", folio: decodeURIComponent(sku) } : { vista: "cotizaciones" };
   if (seccion !== "productos" || !sku) return { vista: "lista" };
   return sku === "nuevo" ? { vista: "nuevo" } : { vista: "producto", sku: decodeURIComponent(sku) };
 }
@@ -60,6 +99,17 @@ export function dinero(decimal: string): string {
 /** "35.00" → "35", "2.50" → "2.5". */
 export const cantidad = (decimal: string): string =>
   decimal.includes(".") ? decimal.replace(/0+$/, "").replace(/\.$/, "") : decimal;
+
+/** Fecha de emisión en El Salvador, la misma zona con la que se calcula la vigencia. */
+export const fecha = (iso: string): string =>
+  new Intl.DateTimeFormat("en-CA", { timeZone: "America/El_Salvador" }).format(new Date(iso));
+
+/** Fracción "0.0500" → "5" (%), moviendo el punto en el string. */
+export function porcentaje(fraccion: string): string {
+  const [entero = "0", dec = ""] = fraccion.split(".");
+  const cifras = `${entero}${dec.padEnd(4, "0").slice(0, 4)}`;
+  return cantidad(`${Number(cifras.slice(0, -2))}.${cifras.slice(-2)}`);
+}
 
 /** El teclado del celular puede escribir coma decimal. */
 const numero = (s: string) => s.trim().replace(",", ".");
