@@ -390,7 +390,7 @@ export function createGeminiLiveBridgeFactory(opts: BridgeOptions): BridgeFactor
         const cotizacion = await medir("ver()", () => deps!.ver());
         // Paula llama ver_cotizacion para leer el resumen antes de finalizar (RN-04.18).
         const lineas = (cotizacion as { lineas?: unknown[] } | null)?.lineas ?? [];
-        const confirmar = name === "ver_cotizacion" && clienteRegistrado && lineas.length > 0;
+        const confirmar = name === "ver_cotizacion" && clienteRegistrado && lineas.length > 0 && !o.folio;
         send({ type: "cotizacion_actualizada", cotizacion, ...(confirmar ? { confirmar } : {}) });
       } else if (name === "finalizar_cotizacion" && o.finalizada === true && typeof o.url === "string") {
         send({ type: "cotizacion_finalizada", url: o.url });

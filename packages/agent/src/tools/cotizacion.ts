@@ -18,12 +18,14 @@ export interface LineaGuardada {
 export interface Borrador {
   lineas: LineaGuardada[];
   cliente_id: string | null;
+  /** Presente si la cotización de la conversación ya se finalizó: queda de solo lectura (RN-03.6, RN-04.6). */
+  finalizada?: { folio: string; token_publico: string; total: string };
 }
 
 /** Persistencia inyectada, siempre por conversación. */
 export interface CotizacionRepo {
   obtenerBorrador(conversacionId: string): Promise<Borrador | null>;
-  /** Crea el borrador si no existe; con lista vacía lo descarta (RN-02.10). */
+  /** Crea el borrador si no existe; con lista vacía lo descarta (RN-02.10). Nunca toca una cotización finalizada. */
   guardarLineas(conversacionId: string, lineas: LineaGuardada[]): Promise<void>;
   registrarCliente(conversacionId: string, nombre: string, empresa: string | null): Promise<string>;
   guardarCorreo(conversacionId: string, correo: string): Promise<void>;
@@ -117,7 +119,8 @@ export type MotivoRechazo =
   | "cantidad_invalida"
   | "excede_existencia"
   | "limite_lineas"
-  | "ya_en_cotizacion";
+  | "ya_en_cotizacion"
+  | "cotizacion_finalizada";
 
 export interface LineaSalida {
   sku: string;
@@ -194,6 +197,10 @@ async function validarCantidad(
   return { ok: false, motivo: "excede_existencia", extra: { estado_inventario: estado, alternativas } };
 }
 
+function urlPublica(deps: CotizacionDeps, token: string): string {
+  return `${deps.config.public_base_url.replace(/\/$/, "")}/c/${token}`;
+}
+
 async function buscarProducto(deps: CotizacionDeps, sku: string): Promise<ProductoCatalogo | null> {
   const activos = await deps.catalogo.listarActivos(); // sin caché (RN-06.4)
   return activos.find((p) => p.activo && p.sku === sku) ?? null;
@@ -207,6 +214,9 @@ export async function agregarItem(deps: CotizacionDeps, raw: unknown) {
   const { sku, cantidad, modo, aceptar_sujeto_disponibilidad } = agregarItemInput.parse(raw);
   // Lecturas independientes en paralelo; la existencia se sigue leyendo sin caché (RN-06.4).
   const [producto, borrador] = await Promise.all([buscarProducto(deps, sku), deps.cotizaciones.obtenerBorrador(deps.conversacionId)]);
+  if (borrador?.finalizada) {
+    return { agregado: false as const, motivo: "cotizacion_finalizada" as const, folio: borrador.finalizada.folio };
+  }
   if (!producto) return { agregado: false as const, motivo: "producto_no_encontrado" as const };
 
   const lineas = [...(borrador?.lineas ?? [])];
@@ -248,6 +258,7 @@ export async function actualizarItem(deps: CotizacionDeps, raw: unknown) {
     ...extra,
     totales: (await calcular(deps, lineas)).totales,
   });
+  if (borrador?.finalizada) return rechazo("cotizacion_finalizada", { folio: borrador.finalizada.folio });
   if (idx < 0) return rechazo("producto_no_encontrado");
 
   if (cantidad === 0) {
@@ -267,7 +278,8 @@ export async function actualizarItem(deps: CotizacionDeps, raw: unknown) {
 export async function verCotizacion(deps: CotizacionDeps, raw: unknown = {}) {
   vacio.parse(raw ?? {});
   const borrador = await deps.cotizaciones.obtenerBorrador(deps.conversacionId);
-  return calcular(deps, borrador?.lineas ?? []);
+  const calc = await calcular(deps, borrador?.lineas ?? []);
+  return borrador?.finalizada ? { ...calc, folio: borrador.finalizada.folio } : calc;
 }
 
 export async function registrarCliente(deps: CotizacionDeps, raw: unknown) {
@@ -295,6 +307,11 @@ function sumarDias(fecha: string, dias: number): string {
 export async function finalizarCotizacion(deps: CotizacionDeps, raw: unknown = {}) {
   vacio.parse(raw ?? {});
   const borrador = await deps.cotizaciones.obtenerBorrador(deps.conversacionId);
+  // Repetir la llamada (p. ej. tras una interrupción) no es un fallo: devuelve la ya guardada.
+  if (borrador?.finalizada) {
+    const { folio, total, token_publico } = borrador.finalizada;
+    return { finalizada: true as const, folio, total, url: urlPublica(deps, token_publico) };
+  }
   if (!borrador || borrador.lineas.length === 0) return { finalizada: false as const, motivo: "sin_lineas" as const };
   if (!borrador.cliente_id) return { finalizada: false as const, motivo: "falta_nombre" as const }; // RN-04.6
   const { totales } = await calcular(deps, borrador.lineas);
@@ -308,7 +325,7 @@ export async function finalizarCotizacion(deps: CotizacionDeps, raw: unknown = {
     finalizada: true as const,
     folio,
     total: totales.total,
-    url: `${deps.config.public_base_url.replace(/\/$/, "")}/c/${token_publico}`,
+    url: urlPublica(deps, token_publico),
   };
 }
 
