@@ -6,7 +6,7 @@ import {
   actualizarItem, actualizarItemInput, agregarItem, agregarItemInput, escalarAHumano, escalarInput, finalizarCotizacion,
   pedirCorreo, pedirCorreoInput, registrarCliente, registrarClienteInput, verCotizacion, type CotizacionDeps,
 } from "./tools/cotizacion.js";
-import { vistaModelo } from "./vista-modelo.js";
+import { sinImagenes, vistaModelo } from "./vista-modelo.js";
 
 export type ToolDeps = CotizacionDeps & BuscarProductosDeps;
 
@@ -100,7 +100,7 @@ export function createTextAgent(o: TextAgentOpts) {
         for (const fc of res.functionCalls) {
           const salida = await ejecutarTool(o.deps, fc.name ?? "", fc.args);
           await o.onEvent?.({ rol: "tool", tool: fc.name, datos: { args: fc.args, salida } });
-          partes.push({ functionResponse: { name: fc.name, response: { output: salida } } });
+          partes.push({ functionResponse: { name: fc.name, response: { output: sinImagenes(salida) } } });
         }
         res = await chat.sendMessage({ message: partes });
       }

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" role="img" aria-label="Cemento y concreto">
+  <rect width="400" height="400" fill="#e8ebee"/>
+  <g fill="#4a5563"><path d="M140 90h120l-12 24c20 30 24 110 8 150H144c-16-40-12-120 8-150z"/><path d="M160 170h80M160 200h80" stroke="#e8ebee" stroke-width="10"/></g>
+  <text x="200" y="345" text-anchor="middle" font-family="system-ui, sans-serif" font-size="30" fill="#374151">Cemento y concreto</text>
+</svg>

@@ -1,5 +1,6 @@
 // Tool buscar_productos (SPEC-01 RN-01.2, RN-01.6 a RN-01.9; SPEC-06 RN-06.2, RN-06.12).
 import { z } from "zod";
+import { imagenProducto } from "../imagen-producto.js";
 
 export interface ProductoCatalogo {
   sku: string;
@@ -160,7 +161,7 @@ export async function buscarProductos(deps: BuscarProductosDeps, raw: unknown): 
       cantidad_minima: p.cantidad_minima,
       multiplo: p.multiplo,
       permite_decimal: p.permite_decimal,
-      imagen_url: p.imagen_url,
+      imagen_url: imagenProducto(p.imagen_url, p.categoria),
       estado_inventario: estadoInventario(p.existencia, p.existencia_minima), // RN-06.12: sin existencia
       ...(sinonimo ? { coincidio_sinonimo: sinonimo } : {}),
       };
