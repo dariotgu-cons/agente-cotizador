@@ -29,7 +29,8 @@ export class Player {
   async init(workletUrl = "/player-worklet.js"): Promise<void> {
     this.ctx ??= new AudioContext();
     const ctx = this.ctx;
-    const resumed = ctx.state === "running" ? undefined : ctx.resume(); // antes de cualquier await
+    // Sin await: fuera de un gesto, resume() puede no contestar nunca y dejaría la sesión sin abrir.
+    if (ctx.state !== "running") void ctx.resume().catch(() => {}); // antes de cualquier await
     // la actual conecta directo al altavoz; las variantes pasan por output.ts (antes de cualquier await)
     if (!this.output && (this.variant.salida !== "directa" || this.variant.compuerta)) {
       this.output = createOutput(ctx, this.variant, () => this.onFallback?.());
@@ -41,7 +42,6 @@ export class Player {
       this.attach(node);
     }
     await this.output?.ready;
-    await resumed;
   }
 
   private attach(node: AudioWorkletNode): void {

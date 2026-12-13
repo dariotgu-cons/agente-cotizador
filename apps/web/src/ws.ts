@@ -10,11 +10,13 @@ export const MAX_TEXTO = 2000;
 /** Tope para esperar la despedida, por si el navegador nunca reporta que terminó de sonar. */
 export const MAX_DRAIN_MS = 30_000;
 const DRAIN_POLL_MS = 100;
+/** Tope para abrir /ws; sin él la pantalla puede quedarse en "Conectando" para siempre. */
+export const CONNECT_TIMEOUT_MS = 10_000;
 
 export type ServerEvent = { type: string; [key: string]: unknown };
 
 export interface VoiceClientOptions {
-  url: string; // ws(s)://.../ws?token=... (token de POST /session)
+  url?: string; // ws(s)://.../ws?token=... (token de POST /session); también se puede pasar a start()
   onEvent?: (event: ServerEvent) => void;
   onClose?: () => void;
 }
@@ -57,6 +59,7 @@ export class VoiceClient {
   private isMuted = false;
   private stopped = false;
   private endedByServer = false;
+  private preparing: Promise<void> | null = null;
   private processingTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(private readonly opts: VoiceClientOptions) {
@@ -102,12 +105,50 @@ export class VoiceClient {
     this.tones.play(muted ? "fin_turno" : "inicio_escucha"); // RN-03.22
   }
 
-  async start(): Promise<void> {
+  /**
+   * Desbloquea el audio y pide el micrófono, antes de abrir la sesión: Paula saluda al conectar y conceder
+   * el permiso después le cortaba el audio. Debe llamarse en el gesto del usuario (iOS).
+   */
+  prepare(): Promise<void> {
+    this.preparing ??= this.openAudio();
+    return this.preparing;
+  }
+
+  private async openAudio(): Promise<void> {
     // la categoría de audio se pide antes de crear el AudioContext y abrir el micrófono
     if (this.variant.sesion && !setAudioSession("play-and-record")) this.noteVariant("sesion no disponible");
     showVariantLabel(this.variantName);
-    await this.player.init();
-    const socket = new WebSocket(this.opts.url);
+    // los dos se piden sin ningún await de por medio, dentro del gesto
+    const player = this.player.init();
+    const mic = this.openMic();
+    await player;
+    await mic;
+    if (!this.stopped) void this.player.confirmOutput(); // sin await: play() puede quedar pendiente
+  }
+
+  private async openMic(): Promise<void> {
+    try {
+      const capture = await startCapture(
+        (pcm) => {
+          if (this.isReady && !this.isMuted) this.send({ type: "audio", data: bytesToBase64(pcm) });
+        },
+        undefined,
+        this.variant.compuerta ? () => this.player.outputLevel() : undefined,
+      );
+      // se pudo terminar mientras se pedía el permiso
+      if (this.stopped) capture.stop();
+      else this.capture = capture;
+    } catch (err) {
+      // sin micrófono la sesión no se cierra: se conversa por texto (CA-03.17)
+      this.captureError = err instanceof Error ? err : new Error(String(err));
+    }
+  }
+
+  /** Prepara (si falta) y abre la sesión; falla si /ws no abre a tiempo. */
+  async start(url = this.opts.url ?? ""): Promise<void> {
+    await this.prepare();
+    if (this.stopped) return;
+    const socket = new WebSocket(url);
     this.socket = socket;
     socket.onmessage = (e: MessageEvent<string>) => {
       if (typeof e.data === "string") this.handleEvent(e.data);
@@ -123,25 +164,29 @@ export class VoiceClient {
       this.opts.onClose?.();
     };
     await new Promise<void>((resolve, reject) => {
-      socket.onopen = () => resolve();
-      socket.onerror = () => reject(new Error("No se pudo conectar con Paula."));
+      const fail = () => {
+        clearTimeout(timer);
+        this.releaseMic();
+        reject(new Error("No se pudo conectar con Paula."));
+      };
+      const timer = setTimeout(() => {
+        socket.close();
+        fail();
+      }, CONNECT_TIMEOUT_MS);
+      socket.onopen = () => {
+        clearTimeout(timer);
+        resolve();
+      };
+      socket.onerror = fail;
     });
-    try {
-      const capture = await startCapture(
-        (pcm) => {
-          if (this.isReady && !this.isMuted) this.send({ type: "audio", data: bytesToBase64(pcm) });
-        },
-        undefined,
-        this.variant.compuerta ? () => this.player.outputLevel() : undefined,
-      );
-      // la sesión pudo cerrarse mientras se abría el micrófono: releaseMic() ya pasó
-      if (socket.readyState === WebSocket.OPEN) this.capture = capture;
-      else capture.stop();
-    } catch (err) {
-      // sin micrófono la sesión no se cierra: se conversa por texto (CA-03.17)
-      this.captureError = err instanceof Error ? err : new Error(String(err));
-    }
-    void this.player.confirmOutput(); // sin await: play() puede quedar pendiente
+  }
+
+  /** Suelta micrófono y audio cuando la sesión no llegó a abrirse. */
+  discard(): void {
+    this.stopped = true;
+    this.releaseMic();
+    void this.player.close();
+    if (this.variant.sesion) setAudioSession("auto");
   }
 
   handleEvent(raw: string): void {
@@ -194,7 +239,7 @@ export class VoiceClient {
   stop(): void {
     this.stopped = true;
     this.releaseMic();
-    this.socket?.send(JSON.stringify({ type: "end" }));
+    this.send({ type: "end" }); // nada si aún está conectando
     this.socket?.close();
     this.player.interrupt();
     this.tones.play("fin_sesion");

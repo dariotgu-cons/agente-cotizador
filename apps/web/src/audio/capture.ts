@@ -50,7 +50,8 @@ export async function startCapture(
   const ctx = new AudioContext();
   try {
     await ctx.audioWorklet.addModule(workletUrl);
-    if (ctx.state === "suspended") await ctx.resume();
+    // sin await: un resume() que no contesta no puede frenar el arranque de la sesión
+    if (ctx.state === "suspended") void ctx.resume().catch(() => {});
   } catch (err) {
     stream.getTracks().forEach((t) => t.stop()); // sin esto el micrófono queda abierto
     void ctx.close();
