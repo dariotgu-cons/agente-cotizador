@@ -2,21 +2,16 @@
 // SPEC-07 RN-07.12 a RN-07.14. `vencida` se deriva de la fecha, nunca se asigna a mano (RN-02.9).
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { z } from "zod";
-import { createCotizacionesAdminRepo, type CotizacionAdminResumen, type EstadoEmitida } from "@paula/db";
+import { createCotizacionesAdminRepo } from "@paula/db";
+import { estadoEfectivo, hoyElSalvador } from "../../cotizacion/estado.js";
 import type { AdminContext } from "./index.js";
 import { nombreEmpresa } from "./productos.js";
-
-/** YYYY-MM-DD en America/El_Salvador, la misma fecha con la que Paula emite. */
-const hoyElSalvador = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/El_Salvador" }).format(new Date());
 
 const filtrosSchema = z.object({
   estado: z.preprocess((v) => (v === "" ? undefined : v), z.enum(["enviada", "aceptada", "vencida"]).optional()),
 });
 const folioSchema = z.string().regex(/^COT-\d{4}-\d{4,}$/);
 const cambioSchema = z.strictObject({ estado: z.literal("aceptada") });
-
-const estadoEfectivo = (c: Pick<CotizacionAdminResumen, "estado" | "vigente_hasta">, hoy: string): EstadoEmitida =>
-  c.estado === "enviada" && c.vigente_hasta && c.vigente_hasta < hoy ? "vencida" : c.estado;
 
 const invalido = (reply: FastifyReply, mensaje: string) => reply.code(422).send({ errores: { estado: mensaje } });
 const noEncontrado = (reply: FastifyReply) => reply.code(404).send({ error: "no_encontrado" });

@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { createCotizacionPublicaRepo } from "@paula/db";
 import { buildApp } from "./app.js";
 import { ConfigError, loadConfig } from "./config.js";
 import { createProductionRuntime } from "./voice/live-runtime.js";
@@ -35,6 +36,7 @@ const app = buildApp({
   webRoot,
   createBridge: runtime.createBridge,
   getLimits: runtime.getSessionLimits,
+  publica: { repo: createCotizacionPublicaRepo(runtime.db) },
   admin: {
     passwordHash: config.ADMIN_PASSWORD_HASH,
     sessionSecret: config.SESSION_SECRET,

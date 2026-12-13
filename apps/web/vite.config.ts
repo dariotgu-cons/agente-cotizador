@@ -30,6 +30,7 @@ export default defineConfig({
       "/api": target,
       "/session": target,
       "/health": target,
+      "^/c/": target, // página pública de la cotización (SPEC-05); como regex para no atrapar /cualquier-c
       "/ws": { target, ws: true },
     },
   },
