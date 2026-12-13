@@ -636,3 +636,68 @@ describe("latencia de respuesta (T-2.6, CA-03.11)", () => {
     expect(etapas).toHaveLength(1);
   });
 });
+
+describe("cierre al finalizar la cotización (T-2.7, RN-03.6)", () => {
+  const audio: LiveMessage = { serverContent: { modelTurn: { parts: [{ inlineData: { data: "BBB" } }] } } };
+  const fin = { type: "fin", motivo: "cotizacion_finalizada" };
+
+  async function finalizar(salida: unknown = { finalizada: true, folio: "COT-2026-0001", url: "http://x/c/tok" }) {
+    const s = setup({ ejecutar: async () => salida });
+    await tick();
+    s.msg({ toolCall: { functionCalls: [{ id: "f", name: "finalizar_cotizacion", args: {} }] } });
+    await tick();
+    return s;
+  }
+
+  it("cierra cuando Paula termina de despedirse, no antes", async () => {
+    const s = await finalizar();
+    expect(s.closes).toEqual([]);
+    s.msg({ serverContent: { turnComplete: true } }); // todavía no ha dicho nada
+    expect(s.closes).toEqual([]);
+    s.msg(audio);
+    s.msg({ serverContent: { outputTranscription: { text: "Listo, hasta pronto." } } });
+    expect(s.closes).toEqual([]);
+    s.msg({ serverContent: { turnComplete: true } });
+    expect(s.closes).toEqual(["cotizacion_finalizada"]);
+    expect(s.sent.at(-1)).toEqual(fin);
+    expect(s.sent).toContainEqual({ type: "transcript", role: "paula", text: "Listo, hasta pronto." });
+    expect(s.links[0]!.link.texts).toHaveLength(1); // solo el saludo: la despedida la pide el prompt
+  });
+
+  it("si el cliente la interrumpe, espera la respuesta siguiente", async () => {
+    const s = await finalizar();
+    s.msg(audio);
+    s.msg({ serverContent: { interrupted: true } });
+    s.msg({ serverContent: { turnComplete: true } });
+    expect(s.closes).toEqual([]);
+    s.msg(audio);
+    s.msg({ serverContent: { turnComplete: true } });
+    expect(s.closes).toEqual(["cotizacion_finalizada"]);
+  });
+
+  it("si Gemini no contesta, cierra tras la gracia", async () => {
+    vi.useFakeTimers();
+    try {
+      const s = setup({ ejecutar: async () => ({ finalizada: true, url: "http://x/c/tok" }) });
+      await vi.advanceTimersByTimeAsync(0);
+      s.msg({ toolCall: { functionCalls: [{ id: "f", name: "finalizar_cotizacion", args: {} }] } });
+      await vi.advanceTimersByTimeAsync(7_000);
+      expect(s.closes).toEqual([]);
+      s.msg(audio); // mientras siga llegando audio, la gracia vuelve a empezar
+      await vi.advanceTimersByTimeAsync(7_000);
+      expect(s.closes).toEqual([]);
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(s.closes).toEqual(["cotizacion_finalizada"]);
+      expect(s.sent.filter((m) => m.type === "fin")).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("una finalización rechazada no cierra la sesión", async () => {
+    const s = await finalizar({ finalizada: false, motivo: "falta_cliente" });
+    s.msg(audio);
+    s.msg({ serverContent: { turnComplete: true } });
+    expect(s.closes).toEqual([]);
+  });
+});

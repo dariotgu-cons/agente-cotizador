@@ -95,6 +95,7 @@ const COLA_VOZ_MS = 600;
 const VENTANA_ENERGIA_MS = 1_000;
 const MAX_AVISOS = 2;
 const DESPEDIDA_GRACIA_MS = 8_000;
+const MOTIVO_FINALIZADA = "cotizacion_finalizada";
 
 export const CONNECTION_LOST_MESSAGE = "Se perdió la conexión";
 const SALUDO_INICIAL = "Hola";
@@ -227,6 +228,8 @@ export function createGeminiLiveBridgeFactory(opts: BridgeOptions): BridgeFactor
     let despidiendo: string | null = null;
     const timersDuracion: ReturnType<typeof setTimeout>[] = [];
     let graciaTimer: ReturnType<typeof setTimeout> | null = null;
+    // Tras finalizar, un `turnComplete` solo cuenta como despedida si Paula ya habló (RN-03.6).
+    let despedidaConAudio = false;
 
     const pararSilencio = () => {
       if (silencioTimer) clearTimeout(silencioTimer);
@@ -234,6 +237,7 @@ export function createGeminiLiveBridgeFactory(opts: BridgeOptions): BridgeFactor
     };
     const finalizarSesion = (motivo: string) => {
       if (closed) return;
+      if (graciaTimer) clearTimeout(graciaTimer);
       send({ type: "fin", motivo });
       cerrarSocket?.(motivo);
     };
@@ -242,13 +246,18 @@ export function createGeminiLiveBridgeFactory(opts: BridgeOptions): BridgeFactor
       metrics.discard();
       link?.sendText(texto);
     };
-    const despedir = (motivo: string, instruccion: string) => {
+    /** Se cierra al terminar la despedida; si Gemini no responde, tras una gracia. */
+    const armarGracia = (motivo: string) => {
+      if (graciaTimer) clearTimeout(graciaTimer);
+      graciaTimer = setTimeout(() => finalizarSesion(motivo), DESPEDIDA_GRACIA_MS);
+    };
+    /** Sin `instruccion` no se le pide nada a Paula: el prompt ya la hace despedirse tras finalizar. */
+    const despedir = (motivo: string, instruccion?: string) => {
       if (closed || despidiendo) return;
       despidiendo = motivo;
       pararSilencio();
-      avisarPaula(instruccion);
-      // Se cierra al terminar la despedida; si Gemini no responde, tras una gracia.
-      graciaTimer = setTimeout(() => finalizarSesion(motivo), DESPEDIDA_GRACIA_MS);
+      if (instruccion) avisarPaula(instruccion);
+      armarGracia(motivo);
     };
     const armarSilencio = () => {
       pararSilencio();
@@ -401,6 +410,7 @@ export function createGeminiLiveBridgeFactory(opts: BridgeOptions): BridgeFactor
       vaciarCliente();
       const responses: { id?: string; name?: string; response: Record<string, unknown> }[] = [];
       const eventos: Promise<void>[] = [];
+      let finalizada = false;
       toolsEnCurso++;
       pararEspera();
       if (!esperaDicha) esperaTimer = setTimeout(decirFraseEspera, limits.espera_tool_ms);
@@ -409,11 +419,15 @@ export function createGeminiLiveBridgeFactory(opts: BridgeOptions): BridgeFactor
           const name = fc.name ?? "";
           const salida = await medir(`tool ${name}`, () => deps!.ejecutar(name, fc.args ?? {}));
           void guardar({ rol: "tool", tool: name, datos: { args: fc.args, salida } });
+          if (name === "finalizar_cotizacion" && (salida as { finalizada?: unknown } | null)?.finalizada === true) {
+            finalizada = true;
+          }
           // Los eventos al navegador (p. ej. releer la cotización) no bloquean la respuesta a Gemini.
           eventos.push(emitirEventos(name, salida));
           responses.push({ id: fc.id, name, response: { output: salida } as Record<string, unknown> });
         }
         link?.sendToolResponse(responses);
+        if (finalizada) despedir(MOTIVO_FINALIZADA); // RN-03.6
         if (opts.timing) toolRespAt = performance.now();
       } finally {
         toolsEnCurso--;
@@ -440,6 +454,10 @@ export function createGeminiLiveBridgeFactory(opts: BridgeOptions): BridgeFactor
               toolRespAt = null;
             }
             enviarAudioPaula(p.inlineData.data);
+            if (despidiendo) {
+              despedidaConAudio = true;
+              armarGracia(despidiendo);
+            }
           }
         }
         if (sc.inputTranscription?.text) {
@@ -453,6 +471,7 @@ export function createGeminiLiveBridgeFactory(opts: BridgeOptions): BridgeFactor
         }
         if (sc.interrupted) {
           send({ type: "interrupted" }); // RN-03.8
+          despedidaConAudio = false; // la despedida cortada no cuenta: falta la respuesta siguiente
           metrics.turnEnd();
           registrarInterrupcion();
           pararEspera();
@@ -464,8 +483,8 @@ export function createGeminiLiveBridgeFactory(opts: BridgeOptions): BridgeFactor
           if (toolsEnCurso === 0) esperaDicha = false;
           vaciarCliente();
           vaciarPaula();
-          if (despidiendo) finalizarSesion(despidiendo);
-          else armarSilencio();
+          if (!despidiendo) armarSilencio();
+          else if (despidiendo !== MOTIVO_FINALIZADA || despedidaConAudio) finalizarSesion(despidiendo);
         }
       }
       if (m.toolCall?.functionCalls?.length) {

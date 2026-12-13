@@ -180,3 +180,39 @@ describe("señales sonoras (RN-03.22, CA-03.15)", () => {
     expect(tono.mock.calls.map((c) => c[0])).toEqual(["fin_sesion"]);
   });
 });
+
+describe("cierre del servidor: la despedida se oye completa (T-2.7, RN-03.6)", () => {
+  it("al recibir fin suelta el micrófono y el cierre del socket no corta el audio", async () => {
+    const { client, tono } = await conectar();
+    const corta = vi.spyOn(client.player, "interrupt");
+    tono.mockClear();
+    client.handleEvent(JSON.stringify({ type: "fin", motivo: "cotizacion_finalizada" }));
+    socket.onclose!();
+    expect(client.canMute).toBe(false);
+    expect(corta).not.toHaveBeenCalled();
+    expect(tono).not.toHaveBeenCalled();
+  });
+
+  it("drain espera a que termine de sonar lo encolado", async () => {
+    const { client } = await conectar();
+    const suena = vi.spyOn(client.player, "playing", "get").mockReturnValue(true);
+    vi.useFakeTimers();
+    let listo = false;
+    void client.drain().then(() => (listo = true));
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(listo).toBe(false);
+    suena.mockReturnValue(false);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(listo).toBe(true);
+  });
+
+  it("drain no se queda colgado si el audio nunca se reporta como terminado", async () => {
+    const { client } = await conectar();
+    vi.spyOn(client.player, "playing", "get").mockReturnValue(true);
+    vi.useFakeTimers();
+    let listo = false;
+    void client.drain().then(() => (listo = true));
+    await vi.advanceTimersByTimeAsync(31_000);
+    expect(listo).toBe(true);
+  });
+});
