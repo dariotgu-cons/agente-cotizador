@@ -53,6 +53,7 @@ describe("menos repetición (RN-04.2, RN-04.17, CA-04.13, CA-04.18, DEC-44)", ()
   });
   it("reconoce el cambio en una frase y no repite la lista", () => {
     expect(prompt).toContain("UNA sola frase");
+    expect(prompt).toContain("el total con IVA incluido queda en");
     expect(prompt).toContain("No repitas la lista");
     expect(prompt).toContain("solo en la confirmación final");
   });
