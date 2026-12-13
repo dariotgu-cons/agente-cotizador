@@ -44,3 +44,8 @@ Meta: desde el celular, el cliente cotiza hablando con Paula y ve la cotización
 - Specs: SPEC-04 RN-04.2, RN-04.3, RN-04.17, RN-04.18; SPEC-01 (flujo principal); DEC-37, DEC-44
 - Archivos: `packages/agent/src/prompt.ts`
 - Hecho cuando: un producto definido con cantidad se agrega sin pedir confirmación, Paula lo reconoce en una frase sin repetir la lista, y la lista se lee solo en la confirmación final (CA-04.13, CA-04.18).
+
+## T-2.10 El saludo no se corta ni se repite
+- Specs: SPEC-03 RN-03.5, RN-03.8, RN-03.21; DEC-45
+- Archivos: `apps/server/src/voice/gemini-live.ts`
+- Hecho cuando: el micrófono no llega a Gemini hasta que el saludo termina de sonar y después la interrupción funciona como antes (CA-03.20, CA-03.2).

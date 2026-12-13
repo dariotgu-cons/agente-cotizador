@@ -1,4 +1,4 @@
-// Puente Gemini Live (T-2.2): SPEC-03 RN-03.5, RN-03.8, RN-03.12, RN-03.18 a RN-03.21, RN-03.23, RN-03.24; SPEC-04 RN-04.15.
+// Puente Gemini Live (T-2.2, T-2.10): SPEC-03 RN-03.5, RN-03.8, RN-03.12, RN-03.18 a RN-03.21, RN-03.23, RN-03.24; SPEC-04 RN-04.15.
 // El navegador nunca habla con Gemini (regla dura 4): este módulo vive en el servidor.
 import { EndSensitivity, GoogleGenAI, Modality, StartSensitivity, type LiveConnectConfig, type FunctionDeclaration } from "@google/genai";
 import type { AudioDump } from "./audio-dump.js";
@@ -70,6 +70,8 @@ export interface BridgeOptions {
   dumpAudio?: (sessionId: string) => AudioDump;
   maxReintentos?: number;
   retryDelayMs?: number;
+  /** Tope de retención del micrófono durante el saludo, por si nunca termina (DEC-45). */
+  saludoMaxMs?: number;
   /** Tiempos por etapa en ms (diagnóstico de latencia). Sin valor, no se mide nada. */
   timing?: (etapa: string, ms: number) => void;
   /** T-2.6: recibe latencia y duración al cerrar la conversación (sin audio ni datos personales). */
@@ -98,6 +100,9 @@ const VENTANA_ENERGIA_MS = 1_000;
 const MAX_AVISOS = 2;
 const DESPEDIDA_GRACIA_MS = 8_000;
 const MOTIVO_FINALIZADA = "cotizacion_finalizada";
+/** El navegador empieza a sonar después que el servidor: red y colchón del reproductor (DEC-45). */
+const MARGEN_SALUDO_MS = 500;
+const SALUDO_MAX_MS = 15_000;
 
 export const CONNECTION_LOST_MESSAGE = "Se perdió la conexión";
 const SALUDO_INICIAL = "Hola";
@@ -214,6 +219,10 @@ export function createGeminiLiveBridgeFactory(opts: BridgeOptions): BridgeFactor
     let ultimoAudioMicAt: number | null = null;
     let finReproduccionAt = 0; // estimado: Gemini genera más rápido de lo que el navegador reproduce
     let toolsEnCurso = 0;
+    // El saludo no se interrumpe: el micrófono se retiene hasta que termina de sonar (DEC-45).
+    let saludoPendiente = true;
+    let saludoGenerado = false;
+    let saludoLimiteAt = Infinity;
     let esperaDicha = false;
     let esperaTimer: ReturnType<typeof setTimeout> | null = null;
     const textosPendientes: string[] = [];
@@ -336,6 +345,14 @@ export function createGeminiLiveBridgeFactory(opts: BridgeOptions): BridgeFactor
       send({ type: "transcript", role: "paula", text: t });
       void guardar({ rol: "paula", contenido: t });
     };
+
+    function retieneMicrofono(): boolean {
+      if (!saludoPendiente) return false;
+      const ahora = Date.now();
+      const sono = saludoGenerado && ahora >= finReproduccionAt + MARGEN_SALUDO_MS;
+      if (sono || ahora >= saludoLimiteAt) saludoPendiente = false;
+      return saludoPendiente;
+    }
 
     function enviarAudioPaula(data: string): void {
       // PCM16 a 24 kHz: 48 bytes por milisegundo.
@@ -477,6 +494,7 @@ export function createGeminiLiveBridgeFactory(opts: BridgeOptions): BridgeFactor
         }
         if (sc.interrupted) {
           send({ type: "interrupted" }); // RN-03.8
+          saludoPendiente = false; // cortado por lo escrito: ya no hay saludo que proteger
           despedidaConAudio = false; // la despedida cortada no cuenta: falta la respuesta siguiente
           metrics.turnEnd();
           registrarInterrupcion();
@@ -485,6 +503,7 @@ export function createGeminiLiveBridgeFactory(opts: BridgeOptions): BridgeFactor
           vaciarPaula();
         }
         if (sc.turnComplete) {
+          saludoGenerado = true;
           metrics.turnEnd();
           if (toolsEnCurso === 0) esperaDicha = false;
           vaciarCliente();
@@ -511,6 +530,7 @@ export function createGeminiLiveBridgeFactory(opts: BridgeOptions): BridgeFactor
       const previo = link;
       link = nuevo;
       metrics.turnEnd(); // el turnComplete de la conexión anterior ya no llegará
+      if (previo) saludoPendiente = false; // el saludo de la conexión anterior ya no terminará
       previo?.close();
       return nuevo;
     }
@@ -548,6 +568,7 @@ export function createGeminiLiveBridgeFactory(opts: BridgeOptions): BridgeFactor
         deps = d;
         opts.fraseEspera?.(); // empieza a sintetizarla antes de que haga falta
         (await medir("arranque: conexion Gemini", () => abrir(null))).sendText(SALUDO_INICIAL);
+        saludoLimiteAt = Date.now() + (opts.saludoMaxMs ?? SALUDO_MAX_MS);
         iniciarDuracion();
         enviarTextos();
       } catch (err) {
@@ -559,6 +580,7 @@ export function createGeminiLiveBridgeFactory(opts: BridgeOptions): BridgeFactor
     return {
       onClientMessage(msg: ClientMessage) {
         if (msg.type === "audio") {
+          if (retieneMicrofono()) return; // ni voz, ni ruido, ni eco cortan el saludo (RN-03.21)
           // La transcripción de entrada llega tarde: la voz real se detecta por energía (RN-03.11).
           const buf = Buffer.from(msg.data, "base64");
           const rms = rmsPcm16(buf);
