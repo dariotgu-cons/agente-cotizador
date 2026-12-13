@@ -7,17 +7,21 @@ export interface VoiceMetricsRecord {
   sessionId: string;
   inicio: string; // ISO
   duracion_s: number;
-  /** Latencia por turno: última transcripción del cliente -> primer audio de Paula (ms). */
+  /** Latencia por turno: último audio con voz del cliente -> primer audio de Paula (ms). */
   latencias_ms: number[];
 }
 
 export interface MetricsTracker {
-  /** El cliente sigue hablando (llega transcripción de entrada). */
-  clientSpeech(): void;
-  /** Llegó audio de Paula. */
-  paulaAudio(): void;
-  /** Fin de turno o interrupción: se descarta la medición pendiente. */
+  /** Fragmento del micrófono con energía de voz: marca el fin real de lo que dice el cliente. */
+  clientVoice(): void;
+  /** Llegó transcripción de entrada: la voz eran palabras y no ruido (RN-03.21). Puede llegar tarde. */
+  clientWords(): void;
+  /** Llegó audio de Paula. En el primero del turno devuelve la latencia desde la voz; si no, null. */
+  paulaAudio(): number | null;
+  /** Fin de turno o interrupción: confirma la medición si hubo palabras. */
   turnEnd(): void;
+  /** Paula va a responder a un texto o aviso del sistema: la voz previa no sirve de referencia. */
+  discard(): void;
   /** Cierra la conversación y entrega el registro. */
   finish(): VoiceMetricsRecord;
 }
@@ -25,20 +29,38 @@ export interface MetricsTracker {
 export function createMetricsTracker(sessionId: string, now: () => number = Date.now): MetricsTracker {
   const t0 = now();
   const latencias: number[] = [];
-  let ultimoHabla: number | null = null;
+  let finVoz: number | null = null;
+  let candidata: number | null = null;
+  let hayPalabras = false;
+  let turnoPaula = false;
+  const turnEnd = () => {
+    if (!turnoPaula) return;
+    if (candidata !== null && hayPalabras) latencias.push(candidata);
+    candidata = null;
+    hayPalabras = false;
+    turnoPaula = false;
+  };
   return {
-    clientSpeech() {
-      ultimoHabla = now();
+    clientVoice() {
+      finVoz = now();
+    },
+    clientWords() {
+      hayPalabras = true;
     },
     paulaAudio() {
-      if (ultimoHabla === null) return; // saludo inicial u otro audio sin habla previa
-      latencias.push(now() - ultimoHabla);
-      ultimoHabla = null; // solo el primer audio del turno
+      if (turnoPaula) return null; // solo el primer audio del turno: después puede haber eco
+      turnoPaula = true;
+      candidata = finVoz === null ? null : now() - finVoz; // sin voz previa: saludo
+      finVoz = null;
+      return candidata;
     },
-    turnEnd() {
-      ultimoHabla = null;
+    turnEnd,
+    discard() {
+      finVoz = null;
+      hayPalabras = false;
     },
     finish() {
+      turnEnd();
       return {
         sessionId,
         inicio: new Date(t0).toISOString(),

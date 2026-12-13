@@ -597,3 +597,38 @@ describe("confirmación en pantalla (RN-04.18)", () => {
     expect((await llamar(["registrar_cliente", "ver_cotizacion"], vacia))[0]).not.toHaveProperty("confirmar");
   });
 });
+
+describe("latencia de respuesta (T-2.6, CA-03.11)", () => {
+  it("va del último audio con voz al primer audio de Paula, sin contar eco ni ruido bajo el umbral", async () => {
+    let t = 0;
+    const reloj = vi.spyOn(Date, "now").mockImplementation(() => t);
+    const registros: number[][] = [];
+    const etapas: string[] = [];
+    let cb!: LiveCallbacks;
+    const bridge = createGeminiLiveBridgeFactory({
+      connect: async (_h, c) => {
+        cb = c;
+        return new FakeLink();
+      },
+      createDeps: async () => ({ ejecutar: async () => ({}), ver: async () => ({}), guardar: async () => {} }),
+      onMetrics: (r) => void registros.push(r.latencias_ms),
+      timing: (e) => void (e.startsWith("ultima voz") && etapas.push(e)),
+    })({ sessionId: "s1", send: () => {}, close: () => {} });
+    await tick();
+    const audioPaula: LiveMessage = { serverContent: { modelTurn: { parts: [{ inlineData: { data: "BBB" } }] } } };
+    cb.onmessage({ serverContent: { turnComplete: true } });
+
+    t = 1000; await bridge.onClientMessage({ type: "audio", data: pcm(4000) }); // fin real de la voz
+    t = 1500; await bridge.onClientMessage({ type: "audio", data: pcm(100) }); // ruido: no cuenta
+    t = 2190; cb.onmessage({ serverContent: { inputTranscription: { text: "cemento" } } });
+    t = 2200; cb.onmessage(audioPaula);
+    t = 2300; await bridge.onClientMessage({ type: "audio", data: pcm(4000) }); // eco de Paula
+    t = 2305; cb.onmessage(audioPaula);
+    cb.onmessage({ serverContent: { turnComplete: true } });
+    await bridge.close("fin");
+    reloj.mockRestore();
+
+    expect(registros).toEqual([[1200]]);
+    expect(etapas).toHaveLength(1);
+  });
+});
