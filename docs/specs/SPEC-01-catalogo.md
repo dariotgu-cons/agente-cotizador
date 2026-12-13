@@ -54,7 +54,7 @@ Salida:
 ## Flujo principal
 1. El cliente nombra un producto ("necesito cemento").
 2. Paula llama `buscar_productos` con la consulta.
-3. Una coincidencia: la confirma con nombre y unidad. Varias: pregunta cuál (RN-01.9). Ninguna: lo dice y ofrece categorías (RN-01.8).
+3. Una coincidencia: la toma sin pedir confirmación y la nombra con su unidad; si ya hay cantidad, la agrega (SPEC-04 RN-04.2). Varias: pregunta cuál (RN-01.9). Ninguna: lo dice y ofrece categorías (RN-01.8).
 
 ## Casos borde
 - Nombre coloquial o con error de transcripción ("sementó") → se resuelve por sinónimos o similitud; si no, RN-01.8.

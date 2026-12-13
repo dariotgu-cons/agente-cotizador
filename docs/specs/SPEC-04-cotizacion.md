@@ -1,6 +1,6 @@
 # SPEC-04 Armado de la cotización y panel en vivo
 
-Estado: APROBADA (2026-12-11), actualizada 2026-12-12 (DEC-37, DEC-39, DEC-41, DEC-42)
+Estado: APROBADA (2026-12-11), actualizada 2026-12-12 (DEC-37, DEC-39, DEC-41, DEC-42, DEC-44)
 
 ## Objetivo
 Definir las tools con las que Paula arma la cotización, sus validaciones, y lo que el cliente ve en pantalla mientras habla: productos con imagen, líneas y totales en vivo.
@@ -8,15 +8,15 @@ Definir las tools con las que Paula arma la cotización, sus validaciones, y lo 
 ## Reglas de negocio
 **Cotización**
 - **RN-04.1** Hay como máximo un borrador por conversación. Nace con el primer producto válido (RN-02.10).
-- **RN-04.2** Antes de `agregar_item`, Paula confirma producto y cantidad en una frase ("20 sacos de cemento gris de 42.5 kg, ¿correcto?").
-- **RN-04.3** Después de cada cambio, Paula dice el total con IVA incluido (RN-02.6) en una frase.
+- **RN-04.2** Cuando el producto está definido y hay cantidad, Paula llama `agregar_item` sin pedir confirmación y reconoce el cambio en una sola frase, sin repetir las líneas ya agregadas. La lista se lee solo en la confirmación final (RN-04.18) o si el cliente la pide (DEC-44).
+- **RN-04.3** Después de cada cambio, Paula dice el total con IVA incluido (RN-02.6), en la misma frase del reconocimiento (RN-04.2).
 - **RN-04.4** Si el cliente pide un producto que ya está en la cotización, Paula pregunta si suma a la cantidad o la reemplaza. Nunca hay dos líneas con el mismo SKU.
 - **RN-04.5** Máximo `max_lineas` líneas por cotización. Al llegar al límite, Paula propone finalizar y abrir otra cotización después.
 - **RN-04.6** `finalizar_cotizacion` exige al menos una línea y el nombre del cliente. Asigna folio `COT-AAAA-NNNN` (consecutivo por año), `token_publico` aleatorio de 22 caracteres, estado `enviada` y `vigente_hasta = hoy + vigencia_dias`.
 - **RN-04.7** Al finalizar, Paula lee folio y total, dice que el enlace está en pantalla y se despide. La página muestra el botón "Ver mi cotización" (SPEC-05).
 - **RN-04.8** Un borrador sin finalizar al cerrar la sesión queda en estado `borrador` y no aparece en la lista del panel (RN-07.12).
 - **RN-04.16** Paula pregunta la cantidad solo cuando el producto está definido: el cliente nombró algo que coincide con un único producto, o eligió uno de los sugeridos. Si la petición es genérica ("cemento", "pintura") y hay varias coincidencias, Paula menciona hasta 3 opciones y pregunta cuál necesita, sin preguntar cantidad. La pregunta de cantidad usa la unidad del producto (sacos, metros, galones) (DEC-27, RN-01.9).
-- **RN-04.17** Si el cliente ya dio producto exacto y cantidad en la misma frase ("20 sacos de cemento gris"), Paula pasa directo a confirmar (RN-04.2).
+- **RN-04.17** Si el cliente ya dio producto exacto y cantidad en la misma frase ("20 sacos de cemento gris"), Paula lo agrega directo, sin preguntar cuál ni cuántos (RN-04.2).
 
 - **RN-04.18** Antes de `finalizar_cotizacion`, Paula lee las líneas (producto, cantidad y total de línea) y el total con IVA incluido, y pregunta "¿la confirmamos?". Si hay más de 3 líneas, lee las 3 primeras y después el total. La pantalla muestra el mismo resumen con el botón "Confirmar cotización" (DEC-37).
 - **RN-04.18a** La cotización solo se finaliza con un "sí" del cliente o con el botón "Confirmar cotización". Si el cliente dice "no" o "cambiar", vuelve a la edición y no se finaliza.
@@ -71,8 +71,8 @@ Definir las tools con las que Paula arma la cotización, sus validaciones, y lo 
 ## Flujo principal
 1. Cliente: "Necesito cemento y varilla". Paula busca cemento; aparecen tarjetas.
 2. Hay varias coincidencias. Paula: "Tengo cemento gris de 42.5 kg y cemento blanco de 25 kg. ¿Cuál necesitas?" (RN-04.16).
-3. Cliente: "El gris". Paula: "Está a 9.75 más IVA. ¿Cuántos sacos?" → "20" → confirma → `agregar_item`.
-4. La línea aparece resaltada; Paula dice el total. Repite con la varilla.
+3. Cliente: "El gris". Paula: "Está a 9.75 más IVA. ¿Cuántos sacos?" → "20" → `agregar_item`.
+4. La línea aparece resaltada; Paula la reconoce en una frase con el total (RN-04.2). Repite con la varilla.
 5. Cliente: "Eso es todo". Paula pide nombre (`registrar_cliente`), ofrece empresa y correo (`pedir_correo`).
 6. Paula lee las líneas y el total, y pregunta "¿la confirmamos?" (RN-04.18). El cliente dice "sí" o toca "Confirmar cotización".
 7. `finalizar_cotizacion` → Paula lee folio y total → botón "Ver mi cotización".
@@ -90,12 +90,13 @@ Definir las tools con las que Paula arma la cotización, sus validaciones, y lo 
 - **CA-04.10** Dada una línea marcada sujeta a disponibilidad, entonces la etiqueta aparece en el panel en vivo.
 - **CA-04.11** Dado que Paula intenta pasar un precio en la llamada a una tool, entonces el servidor lo ignora y usa el del catálogo.
 - **CA-04.12** Dada la petición "necesito pintura" con 4 coincidencias, entonces Paula menciona hasta 3 opciones y no pregunta cantidad hasta que el cliente elige una.
-- **CA-04.13** Dada la petición "20 sacos de cemento gris" con una sola coincidencia, entonces Paula confirma directo sin preguntar cuál ni cuántos.
+- **CA-04.13** Dada la petición "20 sacos de cemento gris" con una sola coincidencia, entonces Paula lo agrega directo, sin preguntar cuál ni cuántos y sin pedir confirmación.
 
 - **CA-04.14** Dada una cotización de 4 líneas, cuando Paula pregunta por la confirmación, entonces lee 3 líneas y el total; dado "no", entonces `finalizar_cotizacion` no se llama.
 - **CA-04.15** Dado un celular de 360 px, entonces los botones de acción miden al menos 48 px de alto y el contraste de todos los textos es de 4.5:1 o más, verificado con una herramienta automática de contraste.
 - **CA-04.16** Dado un celular de 360×640, entonces el área de imagen está a la vista antes de cotizar, con sugerencias y con líneas, y la cotización no cambia de posición al cambiar su contenido.
 - **CA-04.17** Dado un material agregado, entonces el área muestra su imagen; si no tiene `imagen_url` o la imagen no carga, muestra el marcador con su nombre.
+- **CA-04.18** Dada una cotización con líneas, cuando el cliente agrega otro producto definido con cantidad, entonces Paula llama `agregar_item` sin preguntar antes y responde en una sola frase que no repite las líneas anteriores.
 
 ## Fuera de alcance
 Editar la cotización tocando la pantalla, varias cotizaciones por conversación, enviar la cotización por correo automáticamente, firma o aceptación del cliente en línea.

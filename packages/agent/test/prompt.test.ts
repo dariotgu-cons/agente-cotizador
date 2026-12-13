@@ -44,3 +44,17 @@ describe("confirmación antes de finalizar (RN-04.18, RN-04.18a, CA-04.14)", () 
     expect(prompt).toContain('Si dice "no" o "cambiar", NO llames finalizar_cotizacion');
   });
 });
+
+describe("menos repetición (RN-04.2, RN-04.17, CA-04.13, CA-04.18, DEC-44)", () => {
+  it("agrega el producto definido sin pedir confirmación", () => {
+    expect(prompt).toContain("llama agregar_item de inmediato, sin pedir confirmación");
+    expect(prompt).not.toContain("¿correcto?");
+    expect(prompt).not.toContain("pasa directo a confirmar");
+  });
+  it("reconoce el cambio en una frase y no repite la lista", () => {
+    expect(prompt).toContain("UNA sola frase");
+    expect(prompt).toContain("el total con IVA incluido queda en");
+    expect(prompt).toContain("No repitas la lista");
+    expect(prompt).toContain("solo en la confirmación final");
+  });
+});
