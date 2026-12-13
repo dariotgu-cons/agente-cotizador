@@ -213,7 +213,12 @@ function sumar(a: number, b: number): number {
 export async function agregarItem(deps: CotizacionDeps, raw: unknown) {
   const { sku, cantidad, modo, aceptar_sujeto_disponibilidad } = agregarItemInput.parse(raw);
   // Lecturas independientes en paralelo; la existencia se sigue leyendo sin caché (RN-06.4).
-  const [producto, borrador] = await Promise.all([buscarProducto(deps, sku), deps.cotizaciones.obtenerBorrador(deps.conversacionId)]);
+  // Las reglas se piden a la vez: `calcular` las encuentra en la caché corta (T-2.6).
+  const [producto, borrador] = await Promise.all([
+    buscarProducto(deps, sku),
+    deps.cotizaciones.obtenerBorrador(deps.conversacionId),
+    deps.reglas(),
+  ]);
   if (borrador?.finalizada) {
     return { agregado: false as const, motivo: "cotizacion_finalizada" as const, folio: borrador.finalizada.folio };
   }
@@ -249,6 +254,7 @@ export async function actualizarItem(deps: CotizacionDeps, raw: unknown) {
   const [borrador, productoActual] = await Promise.all([
     deps.cotizaciones.obtenerBorrador(deps.conversacionId),
     cantidad === 0 ? Promise.resolve(null) : buscarProducto(deps, sku), // independientes: en paralelo (RN-06.4: sin caché)
+    deps.reglas(),
   ]);
   const lineas = [...(borrador?.lineas ?? [])];
   const idx = lineas.findIndex((l) => l.sku === sku);
@@ -277,7 +283,7 @@ export async function actualizarItem(deps: CotizacionDeps, raw: unknown) {
 
 export async function verCotizacion(deps: CotizacionDeps, raw: unknown = {}) {
   vacio.parse(raw ?? {});
-  const borrador = await deps.cotizaciones.obtenerBorrador(deps.conversacionId);
+  const [borrador] = await Promise.all([deps.cotizaciones.obtenerBorrador(deps.conversacionId), deps.reglas()]);
   const calc = await calcular(deps, borrador?.lineas ?? []);
   return borrador?.finalizada ? { ...calc, folio: borrador.finalizada.folio } : calc;
 }
@@ -306,7 +312,7 @@ function sumarDias(fecha: string, dias: number): string {
 
 export async function finalizarCotizacion(deps: CotizacionDeps, raw: unknown = {}) {
   vacio.parse(raw ?? {});
-  const borrador = await deps.cotizaciones.obtenerBorrador(deps.conversacionId);
+  const [borrador] = await Promise.all([deps.cotizaciones.obtenerBorrador(deps.conversacionId), deps.reglas()]);
   // Repetir la llamada (p. ej. tras una interrupción) no es un fallo: devuelve la ya guardada.
   if (borrador?.finalizada) {
     const { folio, total, token_publico } = borrador.finalizada;

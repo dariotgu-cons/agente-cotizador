@@ -247,3 +247,43 @@ describe("después de finalizar (RN-03.6, RN-04.1, RN-04.6)", () => {
     expect(v).toMatchObject({ folio: "COT-2026-0001" });
   });
 });
+
+describe("lecturas en paralelo (T-2.6)", () => {
+  const depsLentas = () => {
+    const pedidas: string[] = [];
+    let soltar = () => {};
+    const espera = new Promise<void>((r) => (soltar = r));
+    const repo = new FakeRepo();
+    repo.obtenerBorrador = async () => {
+      pedidas.push("borrador");
+      await espera;
+      return null;
+    };
+    const deps = {
+      conversacionId: "c1",
+      catalogo: { listarActivos: async () => catalogoSeed() },
+      cotizaciones: repo,
+      reglas: async () => {
+        pedidas.push("reglas");
+        return REGLAS;
+      },
+      config: { iva_pct: "0.13", max_lineas: 20, max_alternativas_agotado: 2, vigencia_dias: 15, public_base_url: "http://x" },
+      hoy: () => "2026-12-13",
+    } satisfies CotizacionDeps;
+    return { deps, pedidas, soltar };
+  };
+
+  it.each([
+    ["agregar_item", (d: CotizacionDeps) => agregarItem(d, { sku: "CEM-001", cantidad: 1 })],
+    ["actualizar_item", (d: CotizacionDeps) => actualizarItem(d, { sku: "CEM-001", cantidad: 1 })],
+    ["ver_cotizacion", (d: CotizacionDeps) => verCotizacion(d)],
+    ["finalizar_cotizacion", (d: CotizacionDeps) => finalizarCotizacion(d)],
+  ])("%s pide las reglas sin esperar al borrador", async (_n, tool) => {
+    const { deps, pedidas, soltar } = depsLentas();
+    const p = tool(deps);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(pedidas).toContain("reglas");
+    soltar();
+    await p;
+  });
+});
