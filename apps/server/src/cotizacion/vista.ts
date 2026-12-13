@@ -1,5 +1,5 @@
 // Contenido de una cotización ya formateado para mostrar (SPEC-05 RN-05.4 a RN-05.11): lo usa la página
-// pública y debe usarlo el PDF (RN-05.12) para que digan lo mismo. Los montos llegan emitidos como
+// pública y el PDF (RN-05.12) para que digan lo mismo. Los montos llegan emitidos como
 // string decimal y aquí solo se formatean, nunca se calculan (reglas duras 1 y 2).
 import { imagenProducto } from "@paula/agent";
 import type { CotizacionPublica, DatosEmpresa, EstadoEmitida } from "@paula/db";
