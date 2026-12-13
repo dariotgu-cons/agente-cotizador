@@ -7,6 +7,9 @@ import { parseAudioVariant, setAudioSession, showVariantLabel } from "./audio/va
 export const PROCESSING_DELAY_MS = 1500;
 /** Mismo límite que valida el servidor en `{type:"texto"}`. */
 export const MAX_TEXTO = 2000;
+/** Tope para esperar la despedida, por si el navegador nunca reporta que terminó de sonar. */
+export const MAX_DRAIN_MS = 30_000;
+const DRAIN_POLL_MS = 100;
 
 export type ServerEvent = { type: string; [key: string]: unknown };
 
@@ -53,6 +56,7 @@ export class VoiceClient {
   private isReady = false;
   private isMuted = false;
   private stopped = false;
+  private endedByServer = false;
   private processingTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(private readonly opts: VoiceClientOptions) {
@@ -110,8 +114,9 @@ export class VoiceClient {
     };
     socket.onclose = () => {
       this.releaseMic();
-      this.player.interrupt();
-      if (!this.stopped) {
+      // tras `fin` el servidor cierra mientras la despedida aún suena: no se corta (RN-03.6)
+      if (!this.endedByServer) this.player.interrupt();
+      if (!this.stopped && !this.endedByServer) {
         this.tones.play("error_conexion");
         this.closePlayerLater();
       }
@@ -157,7 +162,11 @@ export class VoiceClient {
       // no hay fin de turno explícito: la espera se cuenta desde lo último que dijo el cliente
       if (event.role === "paula") this.clearProcessing();
       else this.armProcessing();
-    } else if (event.type === "error" || event.type === "fin") this.clearProcessing();
+    } else if (event.type === "error") this.clearProcessing();
+    else if (event.type === "fin") {
+      this.endedByServer = true;
+      this.releaseMic();
+    }
     this.opts.onEvent?.(event);
   }
 
@@ -173,6 +182,13 @@ export class VoiceClient {
     this.send({ type: "texto", texto: limpio });
     this.armProcessing();
     return true;
+  }
+
+  /** Se resuelve cuando termina de sonar lo encolado (la despedida de Paula). */
+  async drain(): Promise<void> {
+    for (let ms = 0; this.player.playing && ms < MAX_DRAIN_MS; ms += DRAIN_POLL_MS) {
+      await new Promise((r) => setTimeout(r, DRAIN_POLL_MS));
+    }
   }
 
   stop(): void {

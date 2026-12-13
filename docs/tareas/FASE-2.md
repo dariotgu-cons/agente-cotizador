@@ -29,3 +29,8 @@ Meta: desde el celular, el cliente cotiza hablando con Paula y ve la cotización
 ## T-2.6 Prueba de calidad de voz
 - Specs: producto.md (métricas), SPEC-03 CA-03.3, CA-03.11, CA-03.12; SPEC-04 CA-04.9
 - Hecho cuando: 10 conversaciones de prueba registradas con mediana de latencia < 1.5 s y duración < 3 min; resultados anotados en el PR.
+
+## T-2.7 Cerrar la sesión al finalizar la cotización
+- Specs: SPEC-03 RN-03.6
+- Archivos: `apps/server/src/voice/gemini-live.ts`, `apps/web/src/ws.ts`, `src/main.ts`
+- Hecho cuando: tras `finalizar_cotizacion` la sesión se cierra sola, solo después de que Paula termine de despedirse (el audio no se corta) y con el enlace de la cotización en pantalla.

@@ -192,7 +192,7 @@ function onEvent(e: ServerEvent): void {
       el.mensaje.textContent = typeof e.message === "string" ? e.message : "Ocurrió un error.";
       break;
     case "fin":
-      finalizar();
+      void finalizarTrasDespedida();
       break;
   }
 }
@@ -202,6 +202,17 @@ function finalizar(): void {
   client?.stop();
   client = null;
   setEstado("fin");
+}
+
+/** El servidor cerró la sesión: la pantalla termina cuando Paula acaba de despedirse (RN-03.6). */
+async function finalizarTrasDespedida(): Promise<void> {
+  const c = client;
+  if (!c) return;
+  terminando = true; // el cierre del socket que sigue no es un error
+  clearTimeout(hablandoTimer);
+  pintarControles();
+  await c.drain();
+  if (client === c) finalizar(); // "Terminar" pudo adelantarse
 }
 
 async function iniciar(): Promise<void> {
