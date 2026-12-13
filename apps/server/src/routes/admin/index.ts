@@ -1,6 +1,6 @@
 // API del panel. Todo lo registrado aquí exige sesión, salvo las rutas con `config.public` (RN-07.4).
 import type { FastifyInstance } from "fastify";
-import type { Db } from "@paula/db";
+import type { Db, ProductosAdminRepo } from "@paula/db";
 import type { Config } from "../../config.js";
 import { AdminSessions } from "../../admin/session.js";
 import { DEFAULT_ADMIN_SETTINGS, type AdminSettings } from "../../admin/settings.js";
@@ -20,6 +20,8 @@ declare module "fastify" {
 export interface AdminContext {
   db?: Db;
   config?: Config;
+  /** Por defecto se crea sobre `db`; inyectable en pruebas. */
+  productos?: ProductosAdminRepo;
 }
 
 export interface AdminOptions extends AdminContext {
@@ -33,7 +35,7 @@ export function adminRoutes(opts: AdminOptions) {
   return async (app: FastifyInstance): Promise<void> => {
     const sessions = new AdminSessions(opts.sessionSecret, opts.now);
     const getSettings = opts.getSettings ?? (() => DEFAULT_ADMIN_SETTINGS);
-    const context: AdminContext = { db: opts.db, config: opts.config };
+    const context: AdminContext = { db: opts.db, config: opts.config, productos: opts.productos };
 
     app.addHook("onRequest", async (req, reply) => {
       if (req.routeOptions.config.public) return;
