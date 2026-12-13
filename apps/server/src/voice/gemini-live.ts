@@ -190,8 +190,7 @@ export function createGeminiLiveBridgeFactory(opts: BridgeOptions): BridgeFactor
     let deps: SessionDeps | null = null;
     const dump = opts.dumpAudio?.(sessionId);
     let clienteRegistrado = false;
-    // Medición de latencia (opts.timing): última energía de voz del cliente y fin del último toolResponse.
-    let ultimaVozAt: number | null = null;
+    // Medición de latencia (opts.timing): fin del último toolResponse.
     let toolRespAt: number | null = null;
     const medir = async <T>(etapa: string, fn: () => Promise<T>): Promise<T> => {
       if (!opts.timing) return fn();
@@ -238,11 +237,16 @@ export function createGeminiLiveBridgeFactory(opts: BridgeOptions): BridgeFactor
       send({ type: "fin", motivo });
       cerrarSocket?.(motivo);
     };
+    /** Mensaje interno a Gemini: lo que conteste no cuenta como latencia de respuesta. */
+    const avisarPaula = (texto: string) => {
+      metrics.discard();
+      link?.sendText(texto);
+    };
     const despedir = (motivo: string, instruccion: string) => {
       if (closed || despidiendo) return;
       despidiendo = motivo;
       pararSilencio();
-      link?.sendText(instruccion);
+      avisarPaula(instruccion);
       // Se cierra al terminar la despedida; si Gemini no responde, tras una gracia.
       graciaTimer = setTimeout(() => finalizarSesion(motivo), DESPEDIDA_GRACIA_MS);
     };
@@ -256,7 +260,7 @@ export function createGeminiLiveBridgeFactory(opts: BridgeOptions): BridgeFactor
           despedir("silencio", "[Sistema] El cliente no responde. Despídete en una frase corta y cordial; su cotización queda guardada.");
         } else {
           avisos++;
-          link?.sendText("[Sistema] El cliente lleva un rato en silencio. Pregunta en una frase corta si sigue ahí.");
+          avisarPaula("[Sistema] El cliente lleva un rato en silencio. Pregunta en una frase corta si sigue ahí.");
         }
       }, limits.silencio_seg * 1000);
     };
@@ -269,7 +273,7 @@ export function createGeminiLiveBridgeFactory(opts: BridgeOptions): BridgeFactor
       if (maxMs > 60_000) {
         timersDuracion.push(
           setTimeout(
-            () => link?.sendText("[Sistema] Queda aproximadamente un minuto de sesión. Propón al cliente finalizar la cotización ahora."),
+            () => avisarPaula("[Sistema] Queda aproximadamente un minuto de sesión. Propón al cliente finalizar la cotización ahora."),
             maxMs - 60_000,
           ),
         );
@@ -334,6 +338,7 @@ export function createGeminiLiveBridgeFactory(opts: BridgeOptions): BridgeFactor
         textoCliente = texto;
         vaciarCliente();
         esperaDicha = false;
+        metrics.discard();
         link.sendUserText(texto);
         textoEnviadoAt = Date.now();
       }
@@ -428,19 +433,17 @@ export function createGeminiLiveBridgeFactory(opts: BridgeOptions): BridgeFactor
       if (sc) {
         for (const p of sc.modelTurn?.parts ?? []) {
           if (p.inlineData?.data) {
+            const latencia = metrics.paulaAudio();
             if (opts.timing) {
-              const ahora = performance.now();
-              if (toolRespAt !== null) opts.timing("toolResponse -> primer audio (Gemini)", ahora - toolRespAt);
-              else if (ultimaVozAt !== null) opts.timing("ultima voz del cliente -> primer audio (Gemini+VAD)", ahora - ultimaVozAt);
+              if (toolRespAt !== null) opts.timing("toolResponse -> primer audio (Gemini)", performance.now() - toolRespAt);
+              else if (latencia !== null) opts.timing("ultima voz del cliente -> primer audio (Gemini+VAD)", latencia);
               toolRespAt = null;
-              ultimaVozAt = null;
             }
-            metrics.paulaAudio();
             enviarAudioPaula(p.inlineData.data);
           }
         }
         if (sc.inputTranscription?.text) {
-          metrics.clientSpeech();
+          metrics.clientWords();
           textoCliente += sc.inputTranscription.text;
           vozCliente();
         }
@@ -482,6 +485,7 @@ export function createGeminiLiveBridgeFactory(opts: BridgeOptions): BridgeFactor
       nuevo = await opts.connect(h, cb);
       const previo = link;
       link = nuevo;
+      metrics.turnEnd(); // el turnComplete de la conexión anterior ya no llegará
       previo?.close();
       return nuevo;
     }
@@ -545,10 +549,8 @@ export function createGeminiLiveBridgeFactory(opts: BridgeOptions): BridgeFactor
           if (esVoz && !despidiendo) {
             // La energía solo aplaza el aviso: un golpe sin palabras no lo apaga ni reinicia los avisos (RN-03.11, RN-03.21).
             if (silencioTimer) armarSilencio();
-            if (opts.timing) {
-              ultimaVozAt = performance.now();
-              toolRespAt = null;
-            }
+            metrics.clientVoice();
+            toolRespAt = null;
           }
           link?.sendAudio(data);
         } else if (msg.type === "mic") {
