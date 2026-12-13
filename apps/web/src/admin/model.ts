@@ -1,0 +1,114 @@
+// Modelo puro del panel (sin DOM): rutas, formato y datos que viajan a la API de SPEC-07.
+// Montos y cantidades son siempre strings decimales: aquí no se calcula con ellos.
+
+export interface Producto {
+  sku: string;
+  nombre: string;
+  descripcion: string | null;
+  categoria: string;
+  unidad: string;
+  precio_base: string;
+  cantidad_minima: string;
+  multiplo: string;
+  permite_decimal: boolean;
+  sinonimos: string[];
+  activo: boolean;
+  imagen_url: string | null;
+  existencia: string;
+  existencia_minima: string;
+  estado: "agotado" | "bajo" | "disponible";
+}
+
+export interface Tramo {
+  cantidad_min: string;
+  /** En porcentaje: "5.00" es 5%. */
+  porcentaje: string;
+  activa: boolean;
+  vigente_desde: string | null;
+  vigente_hasta: string | null;
+}
+
+export interface Movimiento {
+  fecha: string;
+  existencia_anterior: string;
+  existencia_nueva: string;
+  motivo: string;
+  origen: "panel" | "integracion";
+}
+
+export interface Filtros {
+  q: string;
+  categoria: string;
+  estado: string;
+  activo: string;
+}
+
+export type Ruta = { vista: "login" } | { vista: "lista" } | { vista: "nuevo" } | { vista: "producto"; sku: string };
+
+export function ruta(pathname: string): Ruta {
+  const [, , seccion, sku] = pathname.split("/");
+  if (seccion === "login") return { vista: "login" };
+  if (seccion !== "productos" || !sku) return { vista: "lista" };
+  return sku === "nuevo" ? { vista: "nuevo" } : { vista: "producto", sku: decodeURIComponent(sku) };
+}
+
+export function dinero(decimal: string): string {
+  const [entero = "0", dec = "00"] = decimal.split(".");
+  return `$${entero.replace(/\B(?=(\d{3})+(?!\d))/g, ",")}.${dec}`;
+}
+
+/** "35.00" → "35", "2.50" → "2.5". */
+export const cantidad = (decimal: string): string =>
+  decimal.includes(".") ? decimal.replace(/0+$/, "").replace(/\.$/, "") : decimal;
+
+/** El teclado del celular puede escribir coma decimal. */
+const numero = (s: string) => s.trim().replace(",", ".");
+
+/** DEC-35: uno por línea o separados por coma; la coma entre dígitos ("1,5") no separa. */
+export const listaSinonimos = (texto: string): string[] =>
+  texto
+    .split(/\n|,(?!\d)|(?<!\d),/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+export type CamposFormulario = Record<string, string | boolean>;
+
+const texto = (v: string | boolean | undefined) => (typeof v === "string" ? v : "");
+
+export function datosProducto(c: CamposFormulario, alta: boolean): Record<string, unknown> {
+  return {
+    ...(alta ? { sku: texto(c.sku).trim().toUpperCase(), existencia: numero(texto(c.existencia)) } : {}),
+    nombre: texto(c.nombre),
+    descripcion: texto(c.descripcion),
+    categoria: texto(c.categoria),
+    unidad: texto(c.unidad),
+    precio_base: numero(texto(c.precio_base)),
+    cantidad_minima: numero(texto(c.cantidad_minima)),
+    multiplo: numero(texto(c.multiplo)),
+    existencia_minima: numero(texto(c.existencia_minima)),
+    sinonimos: listaSinonimos(texto(c.sinonimos)),
+    permite_decimal: c.permite_decimal === true,
+    activo: c.activo === true,
+  };
+}
+
+export const datosTramos = (filas: CamposFormulario[]) => ({
+  tramos: filas.map((f) => ({
+    cantidad_min: numero(texto(f.cantidad_min)),
+    porcentaje: numero(texto(f.porcentaje)),
+    activa: f.activa === true,
+    vigente_desde: texto(f.vigente_desde) || null,
+    vigente_hasta: texto(f.vigente_hasta) || null,
+  })),
+});
+
+export const datosAjuste = (c: CamposFormulario) => ({
+  modo: texto(c.modo),
+  cantidad: numero(texto(c.cantidad)),
+  motivo: texto(c.motivo),
+});
+
+export function queryFiltros(f: Filtros): string {
+  const params = new URLSearchParams(Object.entries(f).filter(([, v]) => v !== ""));
+  return params.size ? `?${params}` : "";
+}

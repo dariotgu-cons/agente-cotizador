@@ -145,6 +145,7 @@ describe("lista y detalle (RN-07.5, RN-07.11)", () => {
     });
     expect(body.categorias).toEqual(["Bloques", "Cemento y concreto"]);
     expect(body.unidades).toContain("saco");
+    expect(body.nombre_empresa).toBe("Materiales Horizonte"); // RN-07.16
     expect((await call("GET", "?estado=otro")).statusCode).toBe(422);
   });
 
