@@ -80,9 +80,12 @@ export function createCotizacionRepo(db: Db, opts: CotizacionRepoOpts): Cotizaci
         .where(eq(cotizaciones.conversacionId, conversacionId))
         .orderBy(cotizacionItems.creadoEn);
       const c = rows[0]?.c;
-      if (!c || c.estado !== "borrador") return null;
+      if (!c) return null;
       return {
         cliente_id: c.clienteId,
+        ...(c.estado !== "borrador"
+          ? { finalizada: { folio: c.folio!, token_publico: c.tokenPublico!, total: c.total } }
+          : {}),
         lineas: rows.flatMap(({ i }) =>
           i
             ? [{
@@ -100,7 +103,9 @@ export function createCotizacionRepo(db: Db, opts: CotizacionRepoOpts): Cotizaci
 
     async guardarLineas(conversacionId, lineas: LineaGuardada[]) {
       if (lineas.length === 0) {
-        await db.delete(cotizaciones).where(eq(cotizaciones.conversacionId, conversacionId)); // RN-02.10: items en cascada
+        await db
+          .delete(cotizaciones) // RN-02.10: items en cascada
+          .where(and(eq(cotizaciones.conversacionId, conversacionId), eq(cotizaciones.estado, "borrador")));
         return;
       }
       const calc = calcularCotizacion(
@@ -120,6 +125,7 @@ export function createCotizacionRepo(db: Db, opts: CotizacionRepoOpts): Cotizaci
         }),
       );
       // Una sola sentencia atómica (cabecera + ítems): cada viaje a la base cuesta ~140 ms y antes eran ~9.
+      // Si la cotización ya no es borrador, "cot" sale vacío y no se escribe nada (RN-04.6).
       // Los ítems se actualizan por (cotizacion_id, sku) y se borran solo los que ya no están: filas disjuntas.
       await db.execute(sql`
         with l as (
@@ -132,6 +138,7 @@ export function createCotizacionRepo(db: Db, opts: CotizacionRepoOpts): Cotizaci
                   ${calc.subtotal_neto}::numeric, ${calc.iva}::numeric, ${calc.total}::numeric)
           on conflict (conversacion_id) do update
             set subtotal_neto = excluded.subtotal_neto, iva = excluded.iva, total = excluded.total
+            where cotizaciones.estado = 'borrador'
           returning id
         ), del as (
           delete from cotizacion_items

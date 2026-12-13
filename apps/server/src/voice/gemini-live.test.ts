@@ -564,7 +564,7 @@ describe("CA-03.9: escalamiento a nivel puente", () => {
 
 describe("confirmación en pantalla (RN-04.18)", () => {
   const unaLinea = { lineas: [{ sku: "A" }], totales: { subtotal_neto: "1.00", iva: "0.13", total: "1.13" } };
-  const llamar = async (nombres: string[], cotizacion: unknown = unaLinea) => {
+  const llamar = async (nombres: string[], cotizacion: unknown = unaLinea, ver: unknown = {}) => {
     const sent: ServerMessage[] = [];
     let cb!: LiveCallbacks;
     const bridge = createGeminiLiveBridgeFactory({
@@ -573,7 +573,7 @@ describe("confirmación en pantalla (RN-04.18)", () => {
         return new FakeLink();
       },
       createDeps: async () => ({
-        ejecutar: async (n) => (n === "registrar_cliente" ? { cliente_id: "c1" } : {}),
+        ejecutar: async (n) => (n === "registrar_cliente" ? { cliente_id: "c1" } : ver),
         ver: async () => cotizacion,
         guardar: async () => {},
       }),
@@ -590,6 +590,10 @@ describe("confirmación en pantalla (RN-04.18)", () => {
   it("ver_cotizacion con cliente registrado pide confirmación en pantalla", async () => {
     const [ev] = await llamar(["registrar_cliente", "ver_cotizacion"]);
     expect(ev).toEqual({ type: "cotizacion_actualizada", cotizacion: unaLinea, confirmar: true });
+  });
+  it("con la cotización ya finalizada no vuelve a pedirla (RN-04.18)", async () => {
+    const [ev] = await llamar(["registrar_cliente", "ver_cotizacion"], unaLinea, { folio: "COT-2026-0001" });
+    expect(ev).not.toHaveProperty("confirmar");
   });
   it("sin nombre de cliente o sin líneas no la pide", async () => {
     expect((await llamar(["ver_cotizacion"]))[0]).not.toHaveProperty("confirmar");

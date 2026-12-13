@@ -41,7 +41,8 @@ class FakeRepo implements CotizacionRepo {
   async finalizar(c: string, d: { token_publico: string; vigente_hasta: string; total: string }) {
     const folio = `COT-2026-${String(++this.contador).padStart(4, "0")}`;
     this.finalizadas.push({ conv: c, folio, token: d.token_publico, total: d.total, vigente_hasta: d.vigente_hasta });
-    this.borradores.delete(c);
+    const b = this.borradores.get(c)!; // como la base: la cotización sigue ahí, ya enviada
+    this.borradores.set(c, { ...b, finalizada: { folio, token_publico: d.token_publico, total: d.total } });
     return { folio };
   }
   async marcarEscalada(_c: string, m: string) { this.escaladas.push(m); }
@@ -211,5 +212,38 @@ describe("tools de cotización", () => {
     const { deps } = setup();
     await expect(agregarItem(deps, { sku: "CEM-001", cantidad: -1 })).rejects.toThrow();
     await expect(agregarItem(deps, { cantidad: 1 })).rejects.toThrow();
+  });
+});
+
+describe("después de finalizar (RN-03.6, RN-04.1, RN-04.6)", () => {
+  async function finalizada() {
+    const ctx = setup();
+    await agregarItem(ctx.deps, { sku: "CEM-001", cantidad: 5 });
+    await registrarCliente(ctx.deps, { nombre: "Ana" });
+    const fin = await finalizarCotizacion(ctx.deps);
+    const guardado = structuredClone(ctx.repo.borradores.get("c1"));
+    return { ...ctx, fin, guardado };
+  }
+
+  it("agregar o cambiar se rechaza y la cotización enviada no cambia", async () => {
+    const { repo, deps, fin, guardado } = await finalizada();
+    const motivo = { motivo: "cotizacion_finalizada", folio: "COT-2026-0001" };
+    expect(fin).toMatchObject({ finalizada: true });
+    expect(await agregarItem(deps, { sku: "ACE-001", cantidad: 2 })).toMatchObject({ agregado: false, ...motivo });
+    expect(await actualizarItem(deps, { sku: "CEM-001", cantidad: 0 })).toMatchObject({ actualizado: false, ...motivo });
+    expect(repo.borradores.get("c1")).toEqual(guardado);
+  });
+
+  it("finalizar otra vez devuelve el mismo folio, total y enlace, sin asignar otro", async () => {
+    const { repo, deps, fin } = await finalizada();
+    expect(await finalizarCotizacion(deps)).toEqual(fin);
+    expect(repo.contador).toBe(1);
+  });
+
+  it("ver_cotizacion sigue mostrando las líneas, con su folio", async () => {
+    const { deps } = await finalizada();
+    const v = await verCotizacion(deps);
+    expect(v.lineas).toHaveLength(1);
+    expect(v).toMatchObject({ folio: "COT-2026-0001" });
   });
 });
