@@ -8,6 +8,7 @@ import type { Config } from "../config.js";
 import { createAudioDump } from "./audio-dump.js";
 import { DEFAULT_VOICE_LIMITS, createGeminiConnector, createGeminiLiveBridgeFactory } from "./gemini-live.js";
 import { createFraseEspera } from "./frase-espera.js";
+import { fileMetricsSink } from "./metrics.js";
 import type { BridgeFactory } from "./protocol.js";
 import { DEFAULT_LIMITS, type SessionLimits } from "./sessions.js";
 
@@ -67,6 +68,7 @@ function buildBridgeFactory(
     return connector(handle, cb);
   });
   return createGeminiLiveBridgeFactory({
+    onMetrics: fileMetricsSink(),
     fraseEspera,
     dumpAudio: process.env.VOICE_DUMP_DIR ? createAudioDump(process.env.VOICE_DUMP_DIR) : undefined,
     timing: process.env.VOICE_TIMING === "1" ? (etapa, ms) => console.log(`[voz-t] ${etapa}: ${ms.toFixed(0)} ms`) : undefined,

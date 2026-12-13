@@ -3,6 +3,7 @@
 import { GoogleGenAI, Modality, StartSensitivity, type LiveConnectConfig, type FunctionDeclaration } from "@google/genai";
 import type { AudioDump } from "./audio-dump.js";
 import type { FraseEspera } from "./frase-espera.js";
+import { createMetricsTracker, type VoiceMetricsRecord } from "./metrics.js";
 import type { BridgeFactory, ClientMessage, ServerMessage, VoiceBridge } from "./protocol.js";
 
 /** Subconjunto de los mensajes de Gemini Live que usamos. */
@@ -71,6 +72,8 @@ export interface BridgeOptions {
   retryDelayMs?: number;
   /** Tiempos por etapa en ms (diagnóstico de latencia). Sin valor, no se mide nada. */
   timing?: (etapa: string, ms: number) => void;
+  /** T-2.6: recibe latencia y duración al cerrar la conversación (sin audio ni datos personales). */
+  onMetrics?: (r: VoiceMetricsRecord) => void | Promise<void>;
 }
 
 export interface VoiceLimits {
@@ -179,6 +182,7 @@ export function createGeminiLiveBridgeFactory(opts: BridgeOptions): BridgeFactor
     let link: LiveLink | null = null;
     let handle: string | null = null;
     let closed = false;
+    const metrics = createMetricsTracker(sessionId);
     let reconnecting = false;
     let correoPendiente: ((c: string | null) => void) | null = null;
     let textoCliente = "";
@@ -431,10 +435,12 @@ export function createGeminiLiveBridgeFactory(opts: BridgeOptions): BridgeFactor
               toolRespAt = null;
               ultimaVozAt = null;
             }
+            metrics.paulaAudio();
             enviarAudioPaula(p.inlineData.data);
           }
         }
         if (sc.inputTranscription?.text) {
+          metrics.clientSpeech();
           textoCliente += sc.inputTranscription.text;
           vozCliente();
         }
@@ -444,12 +450,14 @@ export function createGeminiLiveBridgeFactory(opts: BridgeOptions): BridgeFactor
         }
         if (sc.interrupted) {
           send({ type: "interrupted" }); // RN-03.8
+          metrics.turnEnd();
           registrarInterrupcion();
           pararEspera();
           vaciarCliente();
           vaciarPaula();
         }
         if (sc.turnComplete) {
+          metrics.turnEnd();
           if (toolsEnCurso === 0) esperaDicha = false;
           vaciarCliente();
           vaciarPaula();
@@ -576,6 +584,11 @@ export function createGeminiLiveBridgeFactory(opts: BridgeOptions): BridgeFactor
         vaciarPaula();
         link?.close();
         await dump?.close().catch((err: unknown) => logVoiceError("volcado de audio", err));
+        try {
+          await opts.onMetrics?.(metrics.finish());
+        } catch {
+          // la métrica nunca rompe el cierre
+        }
         await cola;
       },
     };
