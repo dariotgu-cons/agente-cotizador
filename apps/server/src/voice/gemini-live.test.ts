@@ -42,6 +42,8 @@ function setup(
     ejecutar?: (n: string, a: unknown) => Promise<unknown>;
     connectFails?: number;
     limits?: Partial<VoiceLimits>;
+    /** Por defecto 0: las pruebas empiezan con el saludo ya sonado. */
+    saludoMaxMs?: number;
   } = {},
 ) {
   const links: { link: FakeLink; cb: LiveCallbacks; handle: string | null }[] = [];
@@ -71,6 +73,7 @@ function setup(
       },
     }),
     retryDelayMs: 0,
+    saludoMaxMs: over.saludoMaxMs ?? 0,
     getLimits: over.limits ? async () => over.limits! : undefined,
     fraseEspera: () => ({ audio: ["ESPERA=="], texto: "Un momento, lo estoy revisando." }),
   });
@@ -705,4 +708,76 @@ describe("cierre al finalizar la cotización (T-2.7, RN-03.6)", () => {
     s.msg({ serverContent: { turnComplete: true } });
     expect(s.closes).toEqual([]);
   });
+});
+
+describe("el saludo no se corta ni se repite (T-2.10, RN-03.8, RN-03.21, DEC-45)", () => {
+  const voz = () => ({ type: "audio" as const, data: pcm(4000) });
+  /** 1 s de audio de Paula (PCM16 a 24 kHz). */
+  const saludo = {
+    serverContent: { modelTurn: { parts: [{ inlineData: { data: Buffer.alloc(48_000).toString("base64") } }] } },
+  };
+  const fin = { serverContent: { turnComplete: true } };
+
+  async function conReloj(prueba: (s: ReturnType<typeof setup>, avanzar: (ms: number) => void) => Promise<void>) {
+    let t = 1_000_000;
+    const reloj = vi.spyOn(Date, "now").mockImplementation(() => t);
+    try {
+      const s = setup({ saludoMaxMs: 15_000 });
+      await tick();
+      await prueba(s, (ms) => (t += ms));
+    } finally {
+      reloj.mockRestore();
+    }
+  }
+
+  it("el micrófono no llega a Gemini hasta que el saludo termina de sonar", () =>
+    conReloj(async (s, avanzar) => {
+      const enviado = () => s.links[0]!.link.audio;
+      await s.bridge.onClientMessage(voz()); // Paula aún no habla
+      s.msg(saludo);
+      await s.bridge.onClientMessage(voz()); // generándose
+      s.msg(fin);
+      avanzar(900); // generado, pero todavía sonando en el navegador
+      await s.bridge.onClientMessage(voz());
+      expect(enviado()).toEqual([]);
+      avanzar(1_000);
+      await s.bridge.onClientMessage(voz());
+      expect(enviado()).toEqual([pcm(4000)]);
+    }));
+
+  it("solo aplica al saludo: después se puede interrumpir a Paula (CA-03.2)", () =>
+    conReloj(async (s, avanzar) => {
+      s.msg(saludo);
+      s.msg(fin);
+      avanzar(2_000);
+      await s.bridge.onClientMessage(voz());
+      s.msg(saludo); // segunda respuesta, sonando
+      await s.bridge.onClientMessage(voz());
+      expect(s.links[0]!.link.audio).toHaveLength(2);
+    }));
+
+  it("si el saludo nunca termina, el micrófono se abre al pasar el tope", () =>
+    conReloj(async (s, avanzar) => {
+      avanzar(15_000);
+      await s.bridge.onClientMessage(voz());
+      expect(s.links[0]!.link.audio).toEqual([pcm(4000)]);
+    }));
+
+  it("si lo escrito interrumpe el saludo, el micrófono se abre de inmediato (RN-03.24)", () =>
+    conReloj(async (s) => {
+      s.msg(saludo);
+      await s.bridge.onClientMessage({ type: "texto", texto: "quiero cemento" });
+      s.msg({ serverContent: { interrupted: true } });
+      await s.bridge.onClientMessage(voz());
+      expect(s.links[0]!.link.audio).toEqual([pcm(4000)]);
+    }));
+
+  it("si la conexión se renueva durante el saludo, el micrófono no queda retenido ni se repite el saludo", () =>
+    conReloj(async (s) => {
+      s.msg({ goAway: { timeLeft: "1s" } });
+      await tick();
+      await s.bridge.onClientMessage(voz());
+      expect(s.links[1]!.link.audio).toEqual([pcm(4000)]);
+      expect(s.links[1]!.link.texts).toEqual([]);
+    }));
 });

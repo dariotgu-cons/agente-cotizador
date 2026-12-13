@@ -18,7 +18,7 @@ Definir cómo habla, escucha y se comporta Paula en una sesión de voz en tiempo
 
 **Turnos**
 - **RN-03.7** Cada respuesta tiene como máximo 2 frases y una sola pregunta.
-- **RN-03.8** Si el cliente habla mientras Paula habla, Paula se calla y la reproducción se corta en menos de 300 ms (interrupción).
+- **RN-03.8** Si el cliente habla mientras Paula habla, Paula se calla y la reproducción se corta en menos de 300 ms (interrupción). Excepción: el saludo inicial (RN-03.5) no se interrumpe con la voz ni el ruido; el servidor no envía el micrófono a Gemini hasta que el saludo termina de sonar, con un tope por si nunca termina. Lo escrito sí puede cortarlo (DEC-45).
 - **RN-03.9** Paula dice los montos como se hablan ("nueve dólares con setenta y cinco centavos") y la pantalla los muestra en números.
 - **RN-03.10** Si Paula no entiende un producto o cantidad, pide que lo repita una vez; a la segunda, ofrece opciones de la búsqueda (RN-01.8).
 
@@ -76,7 +76,7 @@ Definir cómo habla, escucha y se comporta Paula en una sesión de voz en tiempo
 
 ## Criterios de aceptación
 - **CA-03.1** Dado el toque en "Hablar con Paula" y el micrófono concedido, entonces Paula saluda primero en máximo 2 frases y menciona su nombre y la empresa.
-- **CA-03.2** Dado que el cliente habla encima de Paula, entonces el audio de Paula se corta en menos de 300 ms y Paula atiende lo nuevo.
+- **CA-03.2** Dado que el cliente habla encima de Paula, entonces el audio de Paula se corta en menos de 300 ms y Paula atiende lo nuevo (salvo durante el saludo, CA-03.20).
 - **CA-03.3** Dada una pregunta fuera de tema ("¿quién ganó el partido?"), entonces Paula no la responde y vuelve a la cotización en una frase.
 - **CA-03.4** Dados 10 s de silencio, entonces Paula pregunta si el cliente sigue ahí; tras 2 avisos sin respuesta, cierra y el borrador existe en la base.
 - **CA-03.5** Dada una sesión de 14 minutos, entonces Paula propone finalizar; a los 15 minutos la sesión se cierra.
@@ -95,6 +95,7 @@ Definir cómo habla, escucha y se comporta Paula en una sesión de voz en tiempo
 - **CA-03.17** Dado que el cliente toca "Hablar con Paula" y deniega el micrófono, entonces la sesión empieza, aparecen la ayuda para habilitarlo y el campo de texto, el cliente escribe y Paula responde en voz.
 - **CA-03.18** Dada una conversación en curso, con o sin micrófono, cuando el cliente toca "Hablar con una asesora", entonces Paula pide el correo en pantalla y escala según CA-03.9.
 - **CA-03.19** Dado el micrófono silenciado por el cliente durante más de 3 veces `silencio_seg`, entonces Paula no pregunta si sigue ahí ni cierra la sesión; al reactivarlo, el aviso de silencio vuelve a funcionar.
+- **CA-03.20** Dado que el cliente habla o hay ruido mientras suena el saludo, entonces el saludo se oye completo y una sola vez; lo que diga después de que termine, Paula lo atiende.
 
 ## Fuera de alcance
 Video, cámara, análisis de imagen (DEC-01), otros idiomas, llamadas telefónicas, WhatsApp (DEC-02), elegir voz desde la página, recordar clientes entre sesiones.
