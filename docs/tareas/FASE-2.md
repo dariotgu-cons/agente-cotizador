@@ -34,3 +34,8 @@ Meta: desde el celular, el cliente cotiza hablando con Paula y ve la cotización
 - Specs: SPEC-03 RN-03.6
 - Archivos: `apps/server/src/voice/gemini-live.ts`, `apps/web/src/ws.ts`, `src/main.ts`
 - Hecho cuando: tras `finalizar_cotizacion` la sesión se cierra sola, solo después de que Paula termine de despedirse (el audio no se corta) y con el enlace de la cotización en pantalla.
+
+## T-2.8 Iniciar otra conversación sin recargar
+- Specs: SPEC-03 RN-03.4, RN-03.6
+- Archivos: `apps/web/index.html`, `src/main.ts`
+- Hecho cuando: al cerrarse la sesión aparece "Iniciar otra conversación", que abre una sesión nueva sin recargar y con la pantalla limpia; el enlace de la cotización finalizada sigue visible hasta pulsarlo.

@@ -31,6 +31,7 @@ const el = {
   ayudaMic: $("ayuda-mic"),
   hablar: $("btn-hablar"),
   reintentar: $("btn-reintentar"),
+  nueva: $("btn-nueva"),
   terminar: $("btn-terminar"),
   ver: $("btn-ver") as unknown as HTMLAnchorElement,
   controles: $("controles"),
@@ -113,7 +114,8 @@ function setEstado(s: UiState, mensaje?: string): void {
   el.orbe.dataset.estado = s;
   const activo = enCurso();
   el.hablar.hidden = s !== "inicio";
-  el.aviso.hidden = s !== "inicio";
+  el.aviso.hidden = s !== "inicio" && s !== "fin"; // antes de cada sesión (RN-03.4)
+  el.nueva.hidden = s !== "fin";
   el.terminar.hidden = !activo;
   el.reintentar.hidden = s !== "error";
   if (!activo) el.formCorreo.hidden = true;
@@ -215,6 +217,27 @@ async function finalizarTrasDespedida(): Promise<void> {
   if (client === c) finalizar(); // "Terminar" pudo adelantarse
 }
 
+/** Borra lo de la conversación anterior, incluido su enlace (T-2.8). */
+function limpiarPantalla(): void {
+  clearTimeout(resalteTimer);
+  clearTimeout(hablandoTimer);
+  cotizacion = null;
+  correoGuardado = null;
+  visor = VISOR_REPOSO;
+  escribiendo = false;
+  el.ver.hidden = true;
+  el.ver.href = "#";
+  el.formCorreo.hidden = true;
+  el.correo.value = "";
+  el.correoError.hidden = true;
+  el.texto.value = "";
+  el.vacia.hidden = false;
+  el.lineas.innerHTML = "";
+  el.desglose.innerHTML = "";
+  el.total.innerHTML = "$0.00";
+  pintarVisor();
+}
+
 async function iniciar(): Promise<void> {
   el.ayudaMic.hidden = true;
   terminando = false;
@@ -235,6 +258,7 @@ async function iniciar(): Promise<void> {
     setEstado("inicio", "No se pudo iniciar la sesión. Intenta de nuevo.");
     return;
   }
+  limpiarPantalla(); // solo con la sesión concedida: si se rechaza, el enlace anterior sigue ahí
   const proto = location.protocol === "https:" ? "wss:" : "ws:";
   const c = new VoiceClient({
     url: `${proto}//${location.host}/ws?token=${encodeURIComponent(token)}`,
@@ -266,6 +290,7 @@ function seguirPorTexto(error: Error): void {
 
 el.hablar.addEventListener("click", () => void iniciar());
 el.reintentar.addEventListener("click", () => void iniciar());
+el.nueva.addEventListener("click", () => void iniciar());
 el.terminar.addEventListener("click", finalizar);
 el.mic.addEventListener("click", () => {
   if (!client) return;
