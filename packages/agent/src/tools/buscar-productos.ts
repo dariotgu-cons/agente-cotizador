@@ -86,6 +86,16 @@ function puntuarParcial(p: ProductoCatalogo, tokens: string[]): number {
   return pts;
 }
 
+/** Puntaje de una coincidencia directa: sinónimo exacto o inicio del nombre; en el respaldo, un sinónimo exacto. */
+const DIRECTA = 90;
+const DIRECTA_PARCIAL = 3;
+
+/** Con coincidencias directas, las demás (categoría, "bloque de cemento" al pedir cemento) son productos no pedidos (RN-04.12). */
+function soloDirectas<T extends { score: number }>(puntuados: T[], minimo: number): T[] {
+  const directas = puntuados.filter((x) => x.score >= minimo);
+  return directas.length > 0 ? directas : puntuados;
+}
+
 /** Sinónimo (texto original) que coincidió con la consulta, solo si el nombre oficial no la contiene (RN-01.6, DEC-35). */
 function coincidenciaSinonimo(p: ProductoCatalogo, q: string, tokens: string[]): string | undefined {
   const nombre = normalizar(p.nombre);
@@ -129,9 +139,13 @@ export async function buscarProductos(deps: BuscarProductosDeps, raw: unknown): 
   const cat = categoria ? normalizar(categoria) : null;
 
   const candidatos = activos.filter((p) => cat === null || normalizar(p.categoria) === cat);
+  let minimo = DIRECTA;
   let puntuados = candidatos.map((p) => ({ p, score: puntuar(p, q, tokens) })).filter((x) => x.score > 0);
-  if (puntuados.length === 0) puntuados = candidatos.map((p) => ({ p, score: puntuarParcial(p, tokens) })).filter((x) => x.score > 0);
-  const resultados = puntuados
+  if (puntuados.length === 0) {
+    minimo = DIRECTA_PARCIAL;
+    puntuados = candidatos.map((p) => ({ p, score: puntuarParcial(p, tokens) })).filter((x) => x.score > 0);
+  }
+  const resultados = soloDirectas(puntuados, minimo)
     .sort((a, b) => b.score - a.score || a.p.sku.localeCompare(b.p.sku))
     .slice(0, deps.maxResultados)
     .map(({ p }): ResultadoProducto => {

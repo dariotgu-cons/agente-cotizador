@@ -50,6 +50,20 @@ describe("buscar_productos", () => {
     s.data.find((p) => p.sku === "CEM-001")!.precio_base = "10.50";
     expect((await s.buscar("cemento")).resultados[0]!.precio_unitario).toBe("10.50");
   });
+  it.each([
+    ["cemento", ["CEM-001", "CEM-002"]],
+    ["varilla", ["ACE-001", "ACE-002"]],
+    ["ladrillo", ["BLO-006"]],
+    ["bloque", ["BLO-001", "BLO-002", "BLO-003"]],
+    ["varilla tres octavos", ["ACE-001", "ACE-002"]],
+  ])("RN-04.12 %s: no rellena con productos que el cliente no pidió", async (consulta, skus) => {
+    expect((await setup().buscar(consulta)).resultados.map((r) => r.sku)).toEqual(skus);
+  });
+  it("RN-01.7 sin coincidencia directa se conservan las de categoría", async () => {
+    const r = await setup().buscar("electricidad");
+    expect(r.resultados).toHaveLength(5);
+    expect(r.resultados.every((p) => p.categoria === "Electricidad y plomería")).toBe(true);
+  });
   it("CA-06.1 agotado", async () => {
     const s = setup((d) => { d.find((p) => p.sku === "CEM-001")!.existencia = "0"; });
     expect((await s.buscar("cemento")).resultados[0]!.estado_inventario).toBe("agotado");
