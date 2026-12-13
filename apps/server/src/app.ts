@@ -1,5 +1,6 @@
 import Fastify from "fastify";
 import { adminRoutes, type AdminOptions } from "./routes/admin/index.js";
+import { cotizacionPublicaRoutes, type PublicaOptions } from "./routes/cotizacion-publica.js";
 import { healthRoutes } from "./routes/health.js";
 import { sessionRoutes } from "./routes/session.js";
 import { webRoutes } from "./routes/web.js";
@@ -14,6 +15,8 @@ export function buildApp(
     getLimits?: () => SessionLimits | Promise<SessionLimits>;
     createBridge?: BridgeFactory;
     admin?: AdminOptions;
+    /** Página pública `/c/:token` (SPEC-05). */
+    publica?: PublicaOptions;
     /** Carpeta de la web compilada. Sin ella (desarrollo) la web la sirve Vite. */
     webRoot?: string;
   } = {},
@@ -23,6 +26,7 @@ export function buildApp(
   const sessions = opts.sessions ?? new SessionStore(opts.getLimits);
   app.register(healthRoutes);
   if (opts.admin) app.register(adminRoutes(opts.admin), { prefix: "/api/admin" });
+  if (opts.publica) app.register(cotizacionPublicaRoutes(opts.publica));
   app.register(sessionRoutes(sessions));
   app.register(wsRoutes(sessions, opts.createBridge));
   if (opts.webRoot) app.register(webRoutes(opts.webRoot));
