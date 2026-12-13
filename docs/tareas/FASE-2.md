@@ -2,6 +2,8 @@
 
 Meta: desde el celular, el cliente cotiza hablando con Paula y ve la cotización en vivo.
 
+Estado: CERRADA (2026-12-13, DEC-47), con los pendientes del final de este archivo.
+
 ## T-2.1 Sesión y WebSocket
 - Specs: SPEC-03 RN-03.13; plan (protocolo `/ws`)
 - Archivos: `apps/server/src/routes/session.ts`, `voice/ws-handler.ts`
@@ -29,6 +31,7 @@ Meta: desde el celular, el cliente cotiza hablando con Paula y ve la cotización
 ## T-2.6 Prueba de calidad de voz
 - Specs: producto.md (métricas), SPEC-03 CA-03.3, CA-03.11, CA-03.12; SPEC-04 CA-04.9
 - Hecho cuando: 10 conversaciones de prueba registradas con mediana de latencia < 1.5 s y duración < 3 min; resultados anotados en el PR.
+- Cierre (DEC-47): se acepta por ahora, para la demo, una mediana de ~2.0 s con 3 conversaciones; la meta de < 1.5 s con 10 conversaciones no se cumplió (`docs/calidad-voz/README.md`).
 
 ## T-2.7 Cerrar la sesión al finalizar la cotización
 - Specs: SPEC-03 RN-03.6
@@ -54,3 +57,13 @@ Meta: desde el celular, el cliente cotiza hablando con Paula y ve la cotización
 - Specs: SPEC-04 RN-04.2, RN-04.3, RN-04.7, RN-04.17, RN-04.18, RN-04.18a; DEC-46
 - Archivos: `packages/agent/src/prompt.ts`
 - Hecho cuando: Paula no dice montos por producto salvo que se los pidan; la revisión final es única, con todas las líneas y el total; tras un cambio dice solo lo cambiado y el total; al finalizar solo menciona el enlace y se despide; un producto exacto con cantidad se agrega sin confirmar (CA-04.13, CA-04.14, CA-04.19, CA-04.20, CA-04.21).
+
+## Pendientes al cierre (DEC-47)
+- Latencia: la mediana (~2.0 s) sigue sobre la meta de < 1.5 s de CA-03.11 y con la versión final solo se midieron 3 conversaciones de 10.
+- Verificaciones manuales sin resultado registrado:
+  - CA-03.3.
+  - CA-04.9: falló en la segunda ronda (PR #21); tras la corrección (PR #45) no hay nueva verificación registrada.
+  - CA-03.2 en Chrome Android y Safari iOS, y CA-03.20 (saludo completo y una sola vez).
+  - CA de T-2.4 en un celular de 360 px.
+  - CA-04.13, CA-04.14 y CA-04.18 a CA-04.21 con Paula por voz (T-2.9, T-2.11).
+- Correo: Paula pidió el correo después de finalizar la cotización; no se ha confirmado si se guarda.
