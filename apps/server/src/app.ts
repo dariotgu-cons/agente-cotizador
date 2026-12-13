@@ -1,4 +1,5 @@
 import Fastify from "fastify";
+import { adminRoutes, type AdminOptions } from "./routes/admin/index.js";
 import { healthRoutes } from "./routes/health.js";
 import { sessionRoutes } from "./routes/session.js";
 import { wsRoutes } from "./voice/ws-handler.js";
@@ -11,12 +12,14 @@ export function buildApp(
     sessions?: SessionStore;
     getLimits?: () => SessionLimits | Promise<SessionLimits>;
     createBridge?: BridgeFactory;
+    admin?: AdminOptions;
   } = {},
 ) {
   // Detrás de Railway o del túnel, la IP real del cliente viene en X-Forwarded-For (RN-03.13 cuenta por IP).
   const app = Fastify({ logger: opts.logger ?? false, trustProxy: true });
   const sessions = opts.sessions ?? new SessionStore(opts.getLimits);
   app.register(healthRoutes);
+  if (opts.admin) app.register(adminRoutes(opts.admin), { prefix: "/api/admin" });
   app.register(sessionRoutes(sessions));
   app.register(wsRoutes(sessions, opts.createBridge));
   app.get("/", async (_req, reply) => {

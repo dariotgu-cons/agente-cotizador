@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "tsx watch src/index.ts",
+    "admin:hash": "tsx src/admin/hash-cli.ts",
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {

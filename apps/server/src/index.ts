@@ -25,5 +25,12 @@ const app = buildApp({
   logger: true,
   createBridge: runtime.createBridge,
   getLimits: runtime.getSessionLimits,
+  admin: {
+    passwordHash: config.ADMIN_PASSWORD_HASH,
+    sessionSecret: config.SESSION_SECRET,
+    getSettings: runtime.getAdminSettings,
+    db: runtime.db,
+    config,
+  },
 });
 await app.listen({ port: config.PORT, host: "0.0.0.0" });
