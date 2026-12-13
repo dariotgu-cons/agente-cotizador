@@ -6,6 +6,7 @@ import {
   actualizarItem, actualizarItemInput, agregarItem, agregarItemInput, escalarAHumano, escalarInput, finalizarCotizacion,
   pedirCorreo, pedirCorreoInput, registrarCliente, registrarClienteInput, verCotizacion, type CotizacionDeps,
 } from "./tools/cotizacion.js";
+import { vistaModelo } from "./vista-modelo.js";
 
 export type ToolDeps = CotizacionDeps & BuscarProductosDeps;
 
@@ -31,7 +32,7 @@ export const TOOLS: Record<string, ToolDef> = {
     schema: actualizarItemInput,
     run: (d, a) => actualizarItem(d, a),
   },
-  ver_cotizacion: { description: "Devuelve las líneas y totales actuales.", schema: z.object({}), run: (d, a) => verCotizacion(d, a) },
+  ver_cotizacion: { description: "Devuelve las líneas (cada una con su total_linea, sin IVA) y los totales actuales de la cotización.", schema: z.object({}), run: (d, a) => verCotizacion(d, a) },
   registrar_cliente: {
     description: "Guarda el nombre del contacto (obligatorio) y la empresa (opcional).",
     schema: registrarClienteInput,
@@ -67,7 +68,7 @@ export async function ejecutarTool(deps: ToolDeps, name: string, args: unknown):
   const t = TOOLS[name];
   if (!t) return { error: "tool_desconocida" };
   try {
-    return await t.run(deps, args ?? {});
+    return vistaModelo(name, await t.run(deps, args ?? {}));
   } catch (e) {
     if (e instanceof z.ZodError) return { error: "entrada_invalida", detalle: e.issues.map((i) => i.message) };
     return { error: "error_interno" };
