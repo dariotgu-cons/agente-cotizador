@@ -1,4 +1,5 @@
 import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildApp } from "./app.js";
 import { ConfigError, loadConfig } from "./config.js";
@@ -20,9 +21,18 @@ try {
   throw err;
 }
 
+// la web compilada (pnpm build); en desarrollo la sirve Vite en otro puerto
+const webDist = fileURLToPath(new URL("../../web/dist", import.meta.url));
+const webRoot = existsSync(join(webDist, "index.html")) ? webDist : undefined;
+if (!webRoot && process.env.NODE_ENV === "production") {
+  console.error("No se encontró apps/web/dist. Ejecuta pnpm build antes de arrancar.");
+  process.exit(1);
+}
+
 const runtime = createProductionRuntime(config);
 const app = buildApp({
   logger: true,
+  webRoot,
   createBridge: runtime.createBridge,
   getLimits: runtime.getSessionLimits,
   admin: {

@@ -1,0 +1,9 @@
+.git
+.claude
+**/node_modules
+**/dist
+**/.env
+**/.env.*
+**/*.log
+**/*.wav
+docs/calidad-voz/metricas.jsonl
