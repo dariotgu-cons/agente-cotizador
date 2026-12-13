@@ -27,7 +27,7 @@ Que el operador actualice precios, existencias y productos desde una página pro
 **Cotizaciones**
 - **RN-07.12** Lista de cotizaciones finalizadas, de la más reciente a la más antigua: folio, fecha, cliente, empresa, total, estado y si tiene líneas sujetas a disponibilidad.
 - **RN-07.13** Detalle de solo lectura con líneas, montos y la transcripción de la conversación, más un enlace a la página pública (SPEC-05).
-- **RN-07.14** El operador puede marcar una cotización como `aceptada`. El estado `vencida` se asigna solo por fecha (RN-02.9).
+- **RN-07.14** El operador puede marcar una cotización como `aceptada`. El estado `vencida` se asigna solo por fecha (RN-02.9). Una cotización `vencida` no se puede marcar como `aceptada`: la API responde 422 (DEC-48).
 
 **General**
 - **RN-07.15** Todo guardado muestra confirmación o el error de validación junto al campo. Sin recargar la página completa.
@@ -54,7 +54,7 @@ Que el operador actualice precios, existencias y productos desde una página pro
 | Detalle de cotización | `/admin/cotizaciones/:folio` | Ver líneas y transcripción, marcar aceptada, abrir página pública |
 
 ## Contrato de API del panel
-Todas responden JSON y, salvo login, exigen sesión (RN-07.4). Errores de validación: 422 con `{ "errores": { "campo": "mensaje" } }`.
+Todas responden JSON y, salvo login, exigen sesión (RN-07.4). Errores de validación: 422 con `{ "errores": { "campo": "mensaje" } }`. La lista de productos, la lista de cotizaciones y el detalle de cotización incluyen además `nombre_empresa`, para mostrar la marca (RN-07.16, DEC-49).
 
 | Método | Ruta | Uso |
 | --- | --- | --- |
