@@ -5,10 +5,19 @@ import { parseAudioVariant } from "./variant.js";
 afterEach(() => vi.unstubAllGlobals());
 
 describe("variante de audio por ?audio= (RN-03.8)", () => {
-  it("sin parámetro o con un valor desconocido queda la actual", () => {
+  it("sin parámetro o con un valor desconocido sale por loopback", () => {
     for (const q of ["", "?eco=0", "?audio=", "?audio=otra"]) {
-      expect(parseAudioVariant(q)).toEqual({ sesion: false, salida: "directa", compuerta: false, nombre: "actual" });
+      expect(parseAudioVariant(q)).toEqual({ sesion: false, salida: "loopback", compuerta: false, nombre: "loopback" });
     }
+  });
+
+  it("?audio=actual vuelve a la salida directa", () => {
+    expect(parseAudioVariant("?audio=actual")).toEqual({
+      sesion: false,
+      salida: "directa",
+      compuerta: false,
+      nombre: "actual",
+    });
   });
 
   it("combina variantes separadas por + (que la URL entrega como espacio) o coma", () => {

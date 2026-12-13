@@ -1,7 +1,8 @@
 /**
  * Variantes de audio para comparar en el celular con `?audio=...` (RN-03.8). En iPhone el volumen de Paula
  * se hunde cuando el micrófono capta ruido; estas son formas distintas de evitarlo. Se combinan con `+`.
- * Sin parámetro queda la actual.
+ * Sin parámetro (o con un valor desconocido) sale por loopback; `?audio=actual` vuelve a la salida directa.
+ * Si el loopback no está disponible, output.ts cae a la directa.
  */
 export interface AudioVariant {
   /** navigator.audioSession.type = "play-and-record" (Safari/WebKit). */
@@ -17,8 +18,16 @@ export function parseAudioVariant(search: string): AudioVariant {
   // en la query "+" llega como espacio
   const pedidas = new Set((new URLSearchParams(search).get("audio") ?? "").toLowerCase().split(/[\s,+]+/));
   const sesion = pedidas.has("sesion");
-  const salida = pedidas.has("loopback") ? "loopback" : pedidas.has("elemento") ? "elemento" : "directa";
   const compuerta = pedidas.has("compuerta");
+  // "sesion" y "compuerta" solas se siguen comparando sobre la salida directa
+  const porDefecto = !["actual", "sesion", "compuerta"].some((v) => pedidas.has(v));
+  const salida = pedidas.has("loopback")
+    ? "loopback"
+    : pedidas.has("elemento")
+      ? "elemento"
+      : porDefecto
+        ? "loopback"
+        : "directa";
   const partes = [sesion && "sesion", salida !== "directa" && salida, compuerta && "compuerta"].filter(Boolean);
   return { sesion, salida, compuerta, nombre: partes.join("+") || "actual" };
 }
