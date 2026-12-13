@@ -166,6 +166,10 @@ const avisos = (p: ProductoAdmin): Record<string, string> => (p.sinonimos.length
 
 type ConSku = { Params: { sku: string } };
 
+/** Marca del panel (RN-07.16). */
+export const nombreEmpresa = async (context: AdminContext): Promise<string> =>
+  (context.db ? (await cargarConfig(context.db)).nombre_empresa : undefined) ?? "Materiales Horizonte"; // DEC-10
+
 export function productosRoutes(context: AdminContext) {
   return async (app: FastifyInstance): Promise<void> => {
     const repo = context.productos ?? (context.db ? createProductosAdminRepo(context.db) : undefined);
@@ -177,10 +181,6 @@ export function productosRoutes(context: AdminContext) {
       return permitidas.includes(unidad) ? null : `Unidad no permitida. Usa: ${permitidas.join(", ")}.`;
     };
 
-    /** Marca del panel (RN-07.16). */
-    const nombreEmpresa = async () =>
-      (context.db ? (await cargarConfig(context.db)).nombre_empresa : undefined) ?? "Materiales Horizonte"; // DEC-10
-
     app.get("/productos", async (req, reply) => {
       const filtros = filtrosSchema.safeParse(req.query);
       if (!filtros.success) return invalido(reply, erroresDe(filtros.error));
@@ -188,7 +188,7 @@ export function productosRoutes(context: AdminContext) {
       const [todos, unidades, nombre_empresa] = await Promise.all([
         repo.listar(),
         repo.unidadesPermitidas(),
-        nombreEmpresa(),
+        nombreEmpresa(context),
       ]);
       const consulta = q ? normalizar(q) : null;
       const cat = categoria ? normalizar(categoria) : null;

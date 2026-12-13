@@ -7,6 +7,8 @@ import {
   queryFiltros,
   ruta,
   type CamposFormulario,
+  type Cotizacion,
+  type CotizacionResumen,
   type Filtros,
   type Movimiento,
   type Producto,
@@ -23,6 +25,7 @@ import {
   vistaLista,
   vistaLogin,
 } from "./views.js";
+import { renderCotizaciones, vistaCotizacion, vistaCotizaciones } from "./views-cotizaciones.js";
 import { esc } from "../ui/render.js";
 
 interface Lista {
@@ -46,6 +49,7 @@ const vista = $("#vista");
 const dialogo = $<HTMLDialogElement>("#dialogo");
 
 const filtros: Filtros = { q: "", categoria: "", estado: "", activo: "" };
+const filtrosCotizaciones = { estado: "" };
 /** Cada pantalla nueva invalida las respuestas pendientes de la anterior. */
 let turno = 0;
 
@@ -122,8 +126,11 @@ function alEnviar(form: HTMLFormElement, fn: () => Promise<void>): void {
   });
 }
 
-function mostrarFallo(res: { errores: Record<string, string> }): void {
-  vista.innerHTML = `<p class="error">${esc(Object.values(res.errores).join(" "))}</p><a class="btn" href="/admin" data-link>Volver a productos</a>`;
+function mostrarFallo(
+  res: { errores: Record<string, string> },
+  volver = { href: "/admin", texto: "Volver a productos" },
+): void {
+  vista.innerHTML = `<p class="error">${esc(Object.values(res.errores).join(" "))}</p><a class="btn" href="${volver.href}" data-link>${volver.texto}</a>`;
 }
 
 function marca(nombre: string | undefined): void {
@@ -137,10 +144,18 @@ async function pintar(): Promise<void> {
   const r = ruta(location.pathname);
   if (dialogo.open) dialogo.close();
   $("#btn-salir").hidden = r.vista === "login";
+  $("#nav").hidden = r.vista === "login";
+  const enCotizaciones = r.vista === "cotizaciones" || r.vista === "cotizacion";
+  for (const a of document.querySelectorAll("#nav a")) {
+    if ((a.getAttribute("href") === "/admin/cotizaciones") === enCotizaciones) a.setAttribute("aria-current", "page");
+    else a.removeAttribute("aria-current");
+  }
   if (r.vista === "login") return pintarLogin();
   vista.innerHTML = `<p class="vacio">Cargando…</p>`;
   window.scrollTo(0, 0);
   if (r.vista === "lista") return pintarLista(actual);
+  if (r.vista === "cotizaciones") return pintarCotizaciones(actual);
+  if (r.vista === "cotizacion") return pintarCotizacion(r.folio, actual);
   const lista = await api<Lista>("GET", "/productos");
   if (actual !== turno) return;
   if (!lista.ok) return mostrarFallo(lista);
@@ -203,6 +218,59 @@ async function pintarLista(actual: number): Promise<void> {
     confirmar(`${producto.sku} ${producto.activo ? "desactivado" : "activado"}.`);
     void cargar();
   });
+}
+
+const VOLVER_COTIZACIONES = { href: "/admin/cotizaciones", texto: "Volver a cotizaciones" };
+
+/** Lista con filtro por estado (RN-07.12). */
+async function pintarCotizaciones(actual: number): Promise<void> {
+  let consulta = 0;
+  vista.innerHTML = vistaCotizaciones(filtrosCotizaciones.estado);
+
+  async function cargar(): Promise<void> {
+    const mia = ++consulta;
+    const res = await api<{ cotizaciones: CotizacionResumen[]; nombre_empresa?: string }>(
+      "GET",
+      `/cotizaciones?${new URLSearchParams(filtrosCotizaciones)}`,
+    );
+    if (actual !== turno || mia !== consulta) return;
+    if (!res.ok) return mostrarFallo(res, VOLVER_COTIZACIONES);
+    marca(res.datos.nombre_empresa);
+    $("#cotizaciones").innerHTML = renderCotizaciones(res.datos.cotizaciones);
+  }
+
+  const form = $<HTMLFormElement>("#filtros-cotizaciones");
+  form.addEventListener("input", () => {
+    Object.assign(filtrosCotizaciones, campos(form));
+    void cargar();
+  });
+  form.addEventListener("submit", (e) => e.preventDefault());
+  await cargar();
+}
+
+/** Detalle de solo lectura y marca de aceptada (RN-07.13, RN-07.14). */
+async function pintarCotizacion(folio: string, actual: number): Promise<void> {
+  const url = `/cotizaciones/${encodeURIComponent(folio)}`;
+  const res = await api<{ cotizacion: Cotizacion; nombre_empresa?: string }>("GET", url);
+  if (actual !== turno) return;
+  if (!res.ok) {
+    const fallo = res.status === 404 ? { errores: { general: "La cotización no existe." } } : res;
+    return mostrarFallo(fallo, VOLVER_COTIZACIONES);
+  }
+  marca(res.datos.nombre_empresa);
+
+  const mostrar = (c: Cotizacion) => {
+    vista.innerHTML = vistaCotizacion(c);
+    const form = document.querySelector<HTMLFormElement>("#form-aceptar");
+    if (!form) return;
+    alEnviar(form, async () => {
+      const ok = await guardar<{ cotizacion: Cotizacion }>(form, () => api("PATCH", url, { estado: "aceptada" }));
+      if (!ok || actual !== turno) return;
+      mostrar(ok.cotizacion);
+      confirmar(`${c.folio} marcada como aceptada.`);
+    });
+  };
+  mostrar(res.datos.cotizacion);
 }
 
 /** Ajuste desde la lista, en una ventana sobre la pantalla (RN-07.10). */
