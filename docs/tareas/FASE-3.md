@@ -22,3 +22,6 @@ Meta: el operador cambia precios, existencias, productos e imágenes y Paula lo 
 ## T-3.5 Cotizaciones en el panel
 - Specs: SPEC-07 RN-07.12 a RN-07.14
 - Hecho cuando: CA-07.9 pasa y se puede marcar una cotización como `aceptada`.
+
+## Pendiente transversal (DEC-35)
+- Edición de `sinonimos` por producto en el panel, con ayuda para vocabulario regional (SPEC-07, formulario de producto y API de productos); la búsqueda ya los usa (SPEC-01 RN-01.6, DEC-35).

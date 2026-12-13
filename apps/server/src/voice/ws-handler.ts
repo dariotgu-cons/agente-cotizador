@@ -29,7 +29,13 @@ export function wsRoutes(store: SessionStore, createBridge?: BridgeFactory) {
         const send = (msg: ServerMessage) => {
           if (socket.readyState === socket.OPEN) socket.send(JSON.stringify(msg));
         };
-        const bridge = createBridge?.({ sessionId, send });
+        const bridge = createBridge?.({
+          sessionId,
+          send,
+          close: (motivo) => {
+            if (socket.readyState === socket.OPEN) socket.close(CLOSE_NORMAL, motivo);
+          },
+        });
         socket.on("message", async (raw: Buffer) => {
           let parsed;
           try {

@@ -1,6 +1,7 @@
 import { eq, sql } from "drizzle-orm";
 import { createDb } from "../src/client.js";
-import { productos, reglasPrecio, configuracion } from "../src/schema.js";
+import { productos, reglasPrecio } from "../src/schema.js";
+import { seedConfiguracion } from "./configuracion.js";
 import { loadCatalogo, TRAMOS, CONFIG } from "./data.js";
 
 const url = process.env.DATABASE_URL;
@@ -9,7 +10,7 @@ const { db, sql: pg } = createDb(url);
 
 const catalogo = loadCatalogo();
 
-// Idempotente: upsert por sku / (producto, tipo, cantidad_min) / clave.
+// Idempotente: upsert por sku / (producto, tipo, cantidad_min); configuracion solo agrega claves nuevas.
 for (const p of catalogo) {
   const values = {
     sku: p.sku,
@@ -46,10 +47,7 @@ for (const [sku, tramos] of Object.entries(TRAMOS)) {
   }
 }
 
-for (const [clave, valor] of Object.entries(CONFIG)) {
-  await db.insert(configuracion).values({ clave, valor })
-    .onConflictDoUpdate({ target: configuracion.clave, set: { valor, actualizadoEn: sql`now()` } });
-}
+await seedConfiguracion(db, CONFIG);
 
 console.log(`Seed OK: ${catalogo.length} productos, ${Object.keys(CONFIG).length} parámetros`);
 await pg.end();

@@ -6,6 +6,15 @@ class PcmCaptureProcessor extends AudioWorkletProcessor {
     super();
     this.buffer = new Float32Array(1024);
     this.filled = 0;
+    // "flush": entrega el bloque a medias (al soltar "presionar para hablar", RN-03.20)
+    this.port.onmessage = () => {
+      if (this.filled > 0) {
+        const out = this.buffer.slice(0, this.filled);
+        this.port.postMessage(out.buffer, [out.buffer]);
+        this.filled = 0;
+      }
+      this.port.postMessage("flushed");
+    };
   }
 
   process(inputs) {

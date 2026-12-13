@@ -13,7 +13,8 @@ export function buildApp(
     createBridge?: BridgeFactory;
   } = {},
 ) {
-  const app = Fastify({ logger: opts.logger ?? false });
+  // Detrás de Railway o del túnel, la IP real del cliente viene en X-Forwarded-For (RN-03.13 cuenta por IP).
+  const app = Fastify({ logger: opts.logger ?? false, trustProxy: true });
   const sessions = opts.sessions ?? new SessionStore(opts.getLimits);
   app.register(healthRoutes);
   app.register(sessionRoutes(sessions));

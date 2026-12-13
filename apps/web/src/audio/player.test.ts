@@ -26,3 +26,54 @@ describe("VoiceClient interrupted (CA-03.2)", () => {
     expect(onEvent).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("Player (RN-03.8)", () => {
+  async function crear(state = "running") {
+    const { Player } = await import("./player.js");
+    const enviados: { type: string; seq: number; samples?: Float32Array }[] = [];
+    const resume = vi.fn(async () => {});
+    const port = {
+      onmessage: null as null | ((e: { data: unknown }) => void),
+      postMessage: (m: (typeof enviados)[number]) => enviados.push(m),
+    };
+    const p = new Player();
+    Object.assign(p, { ctx: { state, sampleRate: 48000, resume } });
+    (p as unknown as { attach(n: unknown): void }).attach({ port });
+    const idle = (seq: number, cortes = 0) => port.onmessage!({ data: { type: "idle", seq, cortes } });
+    return { p, enviados, resume, idle };
+  }
+
+  it("envía el PCM al worklet y sigue sonando hasta que este confirma el último fragmento", async () => {
+    const { p, enviados, idle } = await crear();
+    p.enqueue(new Int16Array([16384, -16384]).buffer);
+    p.enqueue(new Int16Array(10).buffer);
+    expect(Array.from(enviados[0]!.samples!)).toEqual([0.5, -0.5]);
+    idle(1);
+    expect(p.playing).toBe(true);
+    idle(2);
+    expect(p.playing).toBe(false);
+  });
+
+  it("interrupt() vacía la cola del worklet de inmediato (CA-03.2)", async () => {
+    const { p, enviados } = await crear();
+    p.enqueue(new Int16Array(10).buffer);
+    p.interrupt();
+    expect(enviados.at(-1)!.type).toBe("flush");
+    expect(p.playing).toBe(false);
+  });
+
+  it("reanuda el contexto si el celular lo suspendió", async () => {
+    const { p, resume } = await crear("interrupted");
+    p.enqueue(new Int16Array(10).buffer);
+    expect(resume).toHaveBeenCalled();
+  });
+
+  it("informa frecuencia, estado y cortes para el diagnóstico", async () => {
+    const { p, idle } = await crear();
+    const onStats = vi.fn();
+    p.onStats = onStats;
+    p.enqueue(new Int16Array(10).buffer);
+    idle(1, 2);
+    expect(onStats).toHaveBeenCalledWith({ sample_rate: 48000, estado: "running", cortes: 2 });
+  });
+});

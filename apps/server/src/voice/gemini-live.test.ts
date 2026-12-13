@@ -1,3 +1,4 @@
+import { escalarAHumano } from "@paula/agent";
 import { describe, expect, it, vi } from "vitest";
 import {
   buildLiveConfig,
@@ -5,10 +6,19 @@ import {
   type LiveCallbacks,
   type LiveLink,
   type LiveMessage,
+  type VoiceLimits,
 } from "./gemini-live.js";
 import type { ServerMessage } from "./protocol.js";
 
 class FakeLink implements LiveLink {
+  userTexts: string[] = [];
+  audioEnds = 0;
+  sendUserText(t: string) {
+    this.userTexts.push(t);
+  }
+  endAudioStream() {
+    this.audioEnds++;
+  }
   audio: string[] = [];
   texts: string[] = [];
   responses: unknown[] = [];
@@ -27,7 +37,13 @@ class FakeLink implements LiveLink {
   }
 }
 
-function setup(over: { ejecutar?: (n: string, a: unknown) => Promise<unknown>; connectFails?: number } = {}) {
+function setup(
+  over: {
+    ejecutar?: (n: string, a: unknown) => Promise<unknown>;
+    connectFails?: number;
+    limits?: Partial<VoiceLimits>;
+  } = {},
+) {
   const links: { link: FakeLink; cb: LiveCallbacks; handle: string | null }[] = [];
   let fails = over.connectFails ?? 0;
   const sent: ServerMessage[] = [];
@@ -55,10 +71,13 @@ function setup(over: { ejecutar?: (n: string, a: unknown) => Promise<unknown>; c
       },
     }),
     retryDelayMs: 0,
+    getLimits: over.limits ? async () => over.limits! : undefined,
+    fraseEspera: () => ({ audio: ["ESPERA=="], texto: "Un momento, lo estoy revisando." }),
   });
-  const bridge = factory({ sessionId: "s1", send: (m) => sent.push(m) });
+  const closes: string[] = [];
+  const bridge = factory({ sessionId: "s1", send: (m) => sent.push(m), close: (m) => closes.push(m) });
   const msg = (m: LiveMessage) => links.at(-1)!.cb.onmessage(m);
-  return { bridge, links, sent, saved, msg };
+  return { bridge, links, sent, saved, msg, closes };
 }
 const tick = () => new Promise((r) => setTimeout(r, 5));
 
@@ -189,4 +208,392 @@ describe("puente Gemini Live", () => {
   });
 });
 
-void vi;
+const pcm = (amplitud: number, ms = 100) =>
+  Buffer.from(new Int16Array(16 * ms).fill(amplitud).buffer).toString("base64");
+
+describe("fin de turno y mensaje escrito (RN-03.20, RN-03.24)", () => {
+  it("RN-03.20: silenciar cierra el flujo de audio para que Paula procese el turno", async () => {
+    const s = setup();
+    await tick();
+    await s.bridge.onClientMessage({ type: "audio", data: pcm(4000) });
+    await s.bridge.onClientMessage({ type: "mic", activo: false });
+    expect(s.links[0]!.link.audioEnds).toBe(1);
+  });
+
+  it("RN-03.24: el texto escrito va a Gemini, vuelve como transcripción y queda en mensajes", async () => {
+    const s = setup();
+    await tick();
+    await s.bridge.onClientMessage({ type: "texto", texto: "quiero 20 sacos de cemento" });
+    s.msg({ serverContent: { outputTranscription: { text: "Claro." }, turnComplete: true } });
+    await tick();
+    expect(s.links[0]!.link.userTexts).toEqual(["quiero 20 sacos de cemento"]);
+    expect(s.sent).toContainEqual({ type: "transcript", role: "user", text: "quiero 20 sacos de cemento" });
+    expect(s.saved.map((m) => [m.rol, m.contenido])).toEqual([
+      ["cliente", "quiero 20 sacos de cemento"],
+      ["paula", "Claro."],
+    ]);
+  });
+
+  it("RN-03.24: lo escrito durante una tool se envía después, para no cancelarla", async () => {
+    let terminar = () => {};
+    const s = setup({ ejecutar: () => new Promise((r) => (terminar = () => r({}))) });
+    await tick();
+    s.msg({ toolCall: { functionCalls: [{ id: "t", name: "buscar_productos", args: {} }] } });
+    await s.bridge.onClientMessage({ type: "texto", texto: "y arena" });
+    expect(s.links[0]!.link.userTexts).toEqual([]);
+    terminar();
+    await tick();
+    expect(s.links[0]!.link.responses).toHaveLength(1);
+    expect(s.links[0]!.link.userTexts).toEqual(["y arena"]);
+  });
+
+  it("RN-03.24: un texto escrito antes de conectar no se pierde", async () => {
+    const s = setup();
+    await s.bridge.onClientMessage({ type: "texto", texto: "hola" });
+    await tick();
+    expect(s.links[0]!.link.userTexts).toEqual(["hola"]);
+    expect(s.saved.map((m) => m.contenido)).toEqual(["hola"]);
+  });
+});
+
+describe("micrófono silenciado y aviso de silencio (CA-03.19, RN-03.11, DEC-43)", () => {
+  const turno = { serverContent: { turnComplete: true } };
+  const esperar = () => new Promise((r) => setTimeout(r, 120));
+
+  it("silenciado no pregunta ni cierra, tampoco después de escribir", async () => {
+    const s = setup({ limits: { silencio_seg: 0.02 } });
+    await tick();
+    s.msg(turno);
+    await s.bridge.onClientMessage({ type: "mic", activo: false });
+    await esperar();
+    await s.bridge.onClientMessage({ type: "texto", texto: "20 sacos" });
+    s.msg(turno);
+    await esperar();
+    expect(s.links[0]!.link.texts).toHaveLength(1); // solo el saludo
+    expect(s.closes).toEqual([]);
+  });
+
+  it("al reactivar el micrófono vuelve a contar el silencio", async () => {
+    const s = setup({ limits: { silencio_seg: 0.02 } });
+    await tick();
+    await s.bridge.onClientMessage({ type: "mic", activo: false });
+    await s.bridge.onClientMessage({ type: "mic", activo: true });
+    await esperar();
+    expect(s.links[0]!.link.texts.length).toBeGreaterThan(1);
+  });
+});
+
+describe("ruido y umbral_voz (RN-03.21)", () => {
+  it("la detección de inicio de voz de Gemini usa sensibilidad baja", () => {
+    const c = buildLiveConfig("p", null, []);
+    expect(c.realtimeInputConfig?.automaticActivityDetection?.startOfSpeechSensitivity).toBe("START_SENSITIVITY_LOW");
+  });
+
+  it("el ruido bajo umbral_voz llega a Gemini como silencio; la voz pasa intacta", async () => {
+    const s = setup({ limits: { umbral_voz: 1000 } });
+    await tick();
+    await s.bridge.onClientMessage({ type: "audio", data: pcm(800) });
+    await s.bridge.onClientMessage({ type: "audio", data: pcm(4000) });
+    expect(s.links[0]!.link.audio).toEqual([pcm(0), pcm(4000)]);
+  });
+
+  it("no recorta el final de las palabras: deja pasar el audio bajo justo después de la voz", async () => {
+    const s = setup({ limits: { umbral_voz: 1000 } });
+    await tick();
+    await s.bridge.onClientMessage({ type: "audio", data: pcm(4000) });
+    for (let i = 0; i < 8; i++) await s.bridge.onClientMessage({ type: "audio", data: pcm(800) });
+    const audio = s.links[0]!.link.audio;
+    expect(audio[1]).toBe(pcm(800));
+    expect(audio.at(-1)).toBe(pcm(0));
+  });
+});
+
+describe("registro de interrupciones (diagnóstico RN-03.21)", () => {
+  it("registra hora, si Paula hablaba y la energía del micrófono, sin audio ni texto", async () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
+    try {
+      const s = setup();
+      await tick();
+      await s.bridge.onClientMessage({ type: "audio", data: pcm(4000) });
+      s.msg({ serverContent: { inputTranscription: { text: "ana@yopmail.com" } } });
+      s.msg({ serverContent: { modelTurn: { parts: [{ inlineData: { data: Buffer.alloc(48_000).toString("base64") } }] } } });
+      s.msg({ serverContent: { interrupted: true } });
+      const linea = log.mock.calls.map((c) => String(c[0])).find((l) => l.startsWith("[voz] interrupted "))!;
+      const datos = JSON.parse(linea.slice("[voz] interrupted ".length));
+      expect(datos.hora).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+      expect(datos.paula_hablaba).toBe(true);
+      expect(datos.rms_mic_max).toBe(4000);
+      expect(linea).not.toContain("yopmail");
+      expect(linea.length).toBeLessThan(300);
+    } finally {
+      log.mockRestore();
+    }
+  });
+});
+
+describe("frase de espera (RN-03.23)", () => {
+  const lenta = (ms: number) => async () => {
+    await new Promise((r) => setTimeout(r, ms));
+    return {};
+  };
+  const esperas = (s: ReturnType<typeof setup>) => s.sent.filter((m) => m.type === "audio" && m.data === "ESPERA==");
+  const llamar = (s: ReturnType<typeof setup>, name: string, id = name) =>
+    s.msg({ toolCall: { functionCalls: [{ id, name, args: {} }] } });
+
+  async function conReloj(fn: () => Promise<void>) {
+    vi.useFakeTimers();
+    try {
+      await fn();
+    } finally {
+      vi.useRealTimers();
+    }
+  }
+
+  it("CA-03.15: tool que tarda más de espera_tool_ms -> frase de espera", () =>
+    conReloj(async () => {
+      const s = setup({ ejecutar: lenta(3_000), limits: { espera_tool_ms: 1_500 } });
+      await vi.advanceTimersByTimeAsync(5);
+      llamar(s, "buscar_productos");
+      await vi.advanceTimersByTimeAsync(1_400);
+      expect(esperas(s)).toHaveLength(0);
+      await vi.advanceTimersByTimeAsync(200);
+      expect(esperas(s)).toHaveLength(1);
+      // No le habla a Gemini: hacerlo cancelaría la tool en curso.
+      expect(s.links[0]!.link.texts).toHaveLength(1);
+      expect(s.links[0]!.link.userTexts).toHaveLength(0);
+      await vi.advanceTimersByTimeAsync(2_000);
+      expect(s.links[0]!.link.responses).toHaveLength(1);
+      expect(s.saved.find((m) => m.rol === "paula")?.contenido).toMatch(/un momento/i);
+    }));
+
+  it("tool rápida: no dice nada", () =>
+    conReloj(async () => {
+      const s = setup({ ejecutar: lenta(500) });
+      await vi.advanceTimersByTimeAsync(5);
+      llamar(s, "buscar_productos");
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(esperas(s)).toHaveLength(0);
+    }));
+
+  it("una sola vez por turno, y vuelve a estar disponible en el siguiente", () =>
+    conReloj(async () => {
+      const s = setup({ ejecutar: lenta(2_000) });
+      await vi.advanceTimersByTimeAsync(5);
+      llamar(s, "buscar_productos", "a");
+      await vi.advanceTimersByTimeAsync(1_600);
+      s.msg({ serverContent: { turnComplete: true } }); // termina la propia frase de espera, la tool sigue
+      await vi.advanceTimersByTimeAsync(600);
+      llamar(s, "ver_cotizacion", "b");
+      await vi.advanceTimersByTimeAsync(2_500);
+      expect(esperas(s)).toHaveLength(1);
+      s.msg({ serverContent: { turnComplete: true } });
+      llamar(s, "ver_cotizacion", "c");
+      await vi.advanceTimersByTimeAsync(2_500);
+      expect(esperas(s)).toHaveLength(2);
+    }));
+
+  it("esperar el correo del cliente no cuenta como tool lenta", () =>
+    conReloj(async () => {
+      const s = setup();
+      await vi.advanceTimersByTimeAsync(5);
+      llamar(s, "pedir_correo");
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(esperas(s)).toHaveLength(0);
+    }));
+
+  it("close cancela la frase de espera", () =>
+    conReloj(async () => {
+      const s = setup({ ejecutar: lenta(3_000) });
+      await vi.advanceTimersByTimeAsync(5);
+      llamar(s, "buscar_productos");
+      await s.bridge.close("x");
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(esperas(s)).toHaveLength(0);
+    }));
+});
+
+describe("silencios y duración (RN-03.11, RN-03.12)", () => {
+  const paulaTermina = (s: ReturnType<typeof setup>) => s.msg({ serverContent: { turnComplete: true } });
+
+  it("CA-03.4: 10 s de silencio -> pregunta si sigue; tras 2 avisos sin respuesta, se despide y cierra", async () => {
+    vi.useFakeTimers();
+    try {
+      const s = setup({ limits: { silencio_seg: 10, duracion_max_min: 15 } });
+      await vi.advanceTimersByTimeAsync(5);
+      paulaTermina(s);
+      await vi.advanceTimersByTimeAsync(9_000);
+      expect(s.links[0]!.link.texts.length).toBe(1);
+      await vi.advanceTimersByTimeAsync(1_500);
+      expect(s.links[0]!.link.texts.length).toBe(2);
+      paulaTermina(s);
+      await vi.advanceTimersByTimeAsync(10_500);
+      expect(s.links[0]!.link.texts.length).toBe(3);
+      paulaTermina(s);
+      await vi.advanceTimersByTimeAsync(10_500);
+      expect(s.links[0]!.link.texts.length).toBe(4); // despedida
+      expect(s.closes).toEqual([]);
+      paulaTermina(s);
+      await vi.advanceTimersByTimeAsync(10);
+      expect(s.sent).toContainEqual({ type: "fin", motivo: "silencio" });
+      expect(s.closes).toEqual(["silencio"]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("la voz del cliente reinicia el conteo de avisos", async () => {
+    vi.useFakeTimers();
+    try {
+      const s = setup({ limits: { silencio_seg: 10, duracion_max_min: 15 } });
+      await vi.advanceTimersByTimeAsync(5);
+      paulaTermina(s);
+      await vi.advanceTimersByTimeAsync(10_500);
+      expect(s.links[0]!.link.texts.length).toBe(2);
+      s.msg({ serverContent: { inputTranscription: { text: "sí, aquí estoy" } } });
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(s.links[0]!.link.texts.length).toBe(2);
+      paulaTermina(s);
+      await vi.advanceTimersByTimeAsync(10_500);
+      expect(s.links[0]!.link.texts.length).toBe(3);
+      expect(s.closes).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("RN-03.11: cliente hablando largo sin transcripción aún no recibe '¿sigues ahí?'", async () => {
+    vi.useFakeTimers();
+    try {
+      const s = setup({ limits: { silencio_seg: 10, duracion_max_min: 15 } });
+      await vi.advanceTimersByTimeAsync(5);
+      paulaTermina(s);
+      const voz = Buffer.from(new Int16Array(1600).fill(4000).buffer).toString("base64");
+      for (let i = 0; i < 30; i++) {
+        await vi.advanceTimersByTimeAsync(1_000);
+        await s.bridge.onClientMessage({ type: "audio", data: voz });
+      }
+      expect(s.links[0]!.link.texts.length).toBe(1); // solo el saludo
+      paulaTermina(s); // Paula responde y el cliente calla: el aviso sigue funcionando
+      await vi.advanceTimersByTimeAsync(10_500);
+      expect(s.links[0]!.link.texts.length).toBe(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("RN-03.11/RN-03.21: un golpe sin palabras no apaga el '¿sigues ahí?' ni reinicia los avisos", async () => {
+    vi.useFakeTimers();
+    try {
+      const s = setup({ limits: { silencio_seg: 10, duracion_max_min: 15 } });
+      await vi.advanceTimersByTimeAsync(5);
+      const golpe = () => s.bridge.onClientMessage({ type: "audio", data: pcm(4000) });
+      for (let aviso = 0; aviso < 3; aviso++) {
+        paulaTermina(s);
+        await vi.advanceTimersByTimeAsync(5_000);
+        await golpe();
+        await vi.advanceTimersByTimeAsync(9_000);
+        expect(s.links[0]!.link.texts.length).toBe(aviso + 1); // se cuenta desde el golpe
+        await vi.advanceTimersByTimeAsync(1_500);
+        expect(s.links[0]!.link.texts.length).toBe(aviso + 2);
+      }
+      expect(s.links[0]!.link.texts.at(-1)).toMatch(/despídete/i);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("CA-03.5: a los 14 min propone finalizar; a los 15 min la sesión se cierra", async () => {
+    vi.useFakeTimers();
+    try {
+      const s = setup({ limits: { silencio_seg: 100000, duracion_max_min: 15 } });
+      await vi.advanceTimersByTimeAsync(5);
+      await vi.advanceTimersByTimeAsync(14 * 60_000);
+      expect(s.links[0]!.link.texts.length).toBe(2);
+      expect(s.links[0]!.link.texts[1]).toMatch(/finaliz/i);
+      expect(s.closes).toEqual([]);
+      await vi.advanceTimersByTimeAsync(60_000 + 10_000);
+      expect(s.sent).toContainEqual({ type: "fin", motivo: "duracion_maxima" });
+      expect(s.closes).toEqual(["duracion_maxima"]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("close cancela los temporizadores", async () => {
+    vi.useFakeTimers();
+    try {
+      const s = setup({ limits: { silencio_seg: 10, duracion_max_min: 1 } });
+      await vi.advanceTimersByTimeAsync(5);
+      await s.bridge.close("x");
+      await vi.advanceTimersByTimeAsync(120_000);
+      expect(s.closes).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe("CA-03.8: corte de red", () => {
+  it("el corte con handle reabre con reanudación sin avisar al cliente", async () => {
+    const s = setup();
+    await tick();
+    s.msg({ sessionResumptionUpdate: { resumable: true, newHandle: "H1" } });
+    s.links[0]!.cb.onclose?.();
+    await tick();
+    expect(s.links[1]!.handle).toBe("H1");
+    expect(s.sent.find((m) => m.type === "error")).toBeUndefined();
+  });
+});
+
+describe("CA-03.9: escalamiento a nivel puente", () => {
+  it("la tool call escalar_a_humano ejecuta la tool real y la conversación queda escalada", async () => {
+    const escaladas: string[] = [];
+    const deps = {
+      conversacionId: "c1",
+      cotizaciones: { marcarEscalada: async (_c: string, m: string) => void escaladas.push(m) },
+    } as unknown as Parameters<typeof escalarAHumano>[0];
+    const s = setup({ ejecutar: async (name, args) => (name === "escalar_a_humano" ? escalarAHumano(deps, args) : {}) });
+    await tick();
+    s.msg({ toolCall: { functionCalls: [{ id: "e1", name: "escalar_a_humano", args: { motivo: "pidió hablar con una persona" } }] } });
+    await tick();
+    expect(escaladas).toEqual(["pidió hablar con una persona"]);
+    expect(s.links[0]!.link.responses).toEqual([{ id: "e1", name: "escalar_a_humano", response: { output: { escalada: true } } }]);
+    expect(s.saved.find((m) => m.tool === "escalar_a_humano")).toBeDefined();
+  });
+});
+
+describe("confirmación en pantalla (RN-04.18)", () => {
+  const unaLinea = { lineas: [{ sku: "A" }], totales: { subtotal_neto: "1.00", iva: "0.13", total: "1.13" } };
+  const llamar = async (nombres: string[], cotizacion: unknown = unaLinea) => {
+    const sent: ServerMessage[] = [];
+    let cb!: LiveCallbacks;
+    const bridge = createGeminiLiveBridgeFactory({
+      connect: async (_h, c) => {
+        cb = c;
+        return new FakeLink();
+      },
+      createDeps: async () => ({
+        ejecutar: async (n) => (n === "registrar_cliente" ? { cliente_id: "c1" } : {}),
+        ver: async () => cotizacion,
+        guardar: async () => {},
+      }),
+    })({ sessionId: "s", send: (m) => sent.push(m) });
+    await tick();
+    for (const name of nombres) {
+      cb.onmessage({ toolCall: { functionCalls: [{ id: name, name, args: {} }] } });
+      await tick();
+    }
+    await bridge.close("fin");
+    return sent.filter((m) => m.type === "cotizacion_actualizada");
+  };
+
+  it("ver_cotizacion con cliente registrado pide confirmación en pantalla", async () => {
+    const [ev] = await llamar(["registrar_cliente", "ver_cotizacion"]);
+    expect(ev).toEqual({ type: "cotizacion_actualizada", cotizacion: unaLinea, confirmar: true });
+  });
+  it("sin nombre de cliente o sin líneas no la pide", async () => {
+    expect((await llamar(["ver_cotizacion"]))[0]).not.toHaveProperty("confirmar");
+    const vacia = { lineas: [], totales: unaLinea.totales };
+    expect((await llamar(["registrar_cliente", "ver_cotizacion"], vacia))[0]).not.toHaveProperty("confirmar");
+  });
+});

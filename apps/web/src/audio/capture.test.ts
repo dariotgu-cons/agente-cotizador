@@ -19,7 +19,7 @@ describe("micrófono denegado (RN-03.17)", () => {
     expect(MIC_DENIED_MESSAGE).toMatch(/Habilítalo/);
   });
 
-  it("VoiceClient.start() cierra el socket si el micrófono es denegado", async () => {
+  it("CA-03.17: VoiceClient.start() deja la sesión abierta y avisa con micError", async () => {
     denyMic();
     const close = vi.fn();
     class FakeWS {
@@ -39,7 +39,77 @@ describe("micrófono denegado (RN-03.17)", () => {
     vi.stubGlobal("WebSocket", FakeWS);
     const client = new VoiceClient({ url: "ws://x" });
     vi.spyOn(client.player, "init").mockResolvedValue();
-    await expect(client.start()).rejects.toBeInstanceOf(MicDeniedError);
-    expect(close).toHaveBeenCalledTimes(1);
+    await expect(client.start()).resolves.toBeUndefined();
+    expect(client.micError).toBeInstanceOf(MicDeniedError);
+    expect(close).not.toHaveBeenCalled();
+  });
+});
+
+describe("el micrófono no queda abierto", () => {
+  function fakeMic() {
+    const track = { stop: vi.fn() };
+    vi.stubGlobal("navigator", {
+      mediaDevices: { getUserMedia: vi.fn().mockResolvedValue({ getTracks: () => [track] }) },
+    });
+    return track;
+  }
+
+  it("si addModule falla, libera el stream y el contexto", async () => {
+    const track = fakeMic();
+    const close = vi.fn(async () => {});
+    vi.stubGlobal(
+      "AudioContext",
+      class {
+        audioWorklet = { addModule: () => Promise.reject(new Error("sin worklet")) };
+        close = close;
+      },
+    );
+    await expect(startCapture(() => {})).rejects.toThrow("sin worklet");
+    expect(track.stop).toHaveBeenCalled();
+    expect(close).toHaveBeenCalled();
+  });
+
+  it("si el socket se cierra durante startCapture, la captura se detiene", async () => {
+    const track = fakeMic();
+    let socket!: { readyState: number; onclose: (() => void) | null };
+    vi.stubGlobal(
+      "WebSocket",
+      class {
+        static OPEN = 1;
+        readyState = 1;
+        onopen: (() => void) | null = null;
+        onclose: (() => void) | null = null;
+        constructor() {
+          socket = this;
+          queueMicrotask(() => this.onopen?.());
+        }
+      },
+    );
+    vi.stubGlobal(
+      "AudioContext",
+      class {
+        state = "running";
+        audioWorklet = {
+          addModule: async () => {
+            socket.readyState = 3;
+            socket.onclose?.();
+          },
+        };
+        createMediaStreamSource = () => ({ connect() {}, disconnect() {} });
+        close = async () => {};
+      },
+    );
+    vi.stubGlobal(
+      "AudioWorkletNode",
+      class {
+        port = { onmessage: null };
+        disconnect() {}
+      },
+    );
+    const client = new VoiceClient({ url: "ws://x" });
+    vi.spyOn(client.player, "init").mockResolvedValue();
+    await client.start();
+    expect(track.stop).toHaveBeenCalled();
+    expect((client as unknown as { capture: unknown }).capture).toBeNull();
   });
 });

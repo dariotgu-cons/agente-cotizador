@@ -9,6 +9,8 @@ export default defineConfig({
   server: {
     host: true, // accesible desde la red local (celular)
     port: 5173,
+    // túneles rápidos de Cloudflare para probar en celular (el subdominio cambia en cada arranque)
+    allowedHosts: [".trycloudflare.com"],
     proxy: {
       "/session": target,
       "/health": target,

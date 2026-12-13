@@ -99,6 +99,31 @@ export function lineasCambiadas(prev: CotizacionVista | null, next: CotizacionVi
   return next.lineas.filter((l) => antes.get(l.sku) !== l.cantidad).map((l) => l.sku);
 }
 
+/** Lo que muestra el área de imagen de materiales (RN-04.21). */
+export type Visor =
+  | { tipo: "reposo" }
+  | { tipo: "sugerencias"; tarjetas: TarjetaVista[] }
+  | { tipo: "material"; sku: string; nombre: string; imagen_url: string | null };
+
+export const VISOR_REPOSO: Visor = { tipo: "reposo" };
+export const TEXTO_VISOR_REPOSO = "Aquí verás los materiales que pidas";
+
+export function visorTrasSugerencias(actual: Visor, tarjetas: TarjetaVista[]): Visor {
+  return tarjetas.length ? { tipo: "sugerencias", tarjetas } : actual;
+}
+
+const material = ({ sku, nombre, imagen_url }: LineaVista): Visor => ({ tipo: "material", sku, nombre, imagen_url });
+
+/** Último material agregado o cambiado; si el que se veía se quitó, el último que quede. */
+export function visorTrasCotizacion(actual: Visor, prev: CotizacionVista | null, next: CotizacionVista): Visor {
+  const cambiadas = new Set(lineasCambiadas(prev, next));
+  const cambiada = next.lineas.filter((l) => cambiadas.has(l.sku)).at(-1);
+  if (cambiada) return material(cambiada);
+  if (actual.tipo !== "material" || next.lineas.some((l) => l.sku === actual.sku)) return actual;
+  const ultima = next.lineas.at(-1);
+  return ultima ? material(ultima) : VISOR_REPOSO;
+}
+
 /** Validación de formato del correo escrito en pantalla (RN-03.15, CA-03.13). */
 export function esCorreoValido(correo: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(correo.trim());
@@ -112,5 +137,25 @@ export const ESTADO_TEXTO: Record<UiState, string> = {
   error: "Se perdió la conexión",
   fin: "Conversación terminada",
 };
+
+export const TEXTO_SILENCIADO = "Micrófono apagado"; // RN-03.20
+export const TEXTO_SOLO_TEXTO = "Escríbele a Paula"; // RN-03.17, RN-03.24
+
+/** Texto y aspecto del botón de micrófono (RN-03.20, RN-03.17). */
+export function vistaMicrofono(sinMic: boolean, silenciado: boolean): { texto: string; apagado: boolean } {
+  if (sinMic) return { texto: "Sin micrófono", apagado: true };
+  return silenciado ? { texto: TEXTO_SILENCIADO, apagado: true } : { texto: "Micrófono activo", apagado: false };
+}
+
+/** Lo que envía el botón "Hablar con una asesora" por el contrato de texto (RN-03.26). */
+export const TEXTO_ASESORA = "Quiero hablar con una asesora";
+
+/** Lo que envía el botón "Confirmar cotización" por el contrato de texto (RN-04.18a). */
+export const TEXTO_CONFIRMAR = "Sí, confirmo la cotización.";
+
+/** "no" o "cambiar" devuelven a la edición: se retira el botón de confirmar (RN-04.18a). */
+export function esRechazo(texto: string): boolean {
+  return /^\W*(no|cambiar|cambia)(?![\p{L}\p{N}])/iu.test(texto);
+}
 
 export const AVISO_TRANSCRIPCION = "La conversación se transcribe para preparar tu cotización"; // RN-03.4

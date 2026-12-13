@@ -1,31 +1,31 @@
 sku,nombre,descripcion,categoria,unidad,precio_base,cantidad_minima,multiplo,permite_decimal,sinonimos,existencia,existencia_minima,imagen_url
-CEM-001,Cemento gris 42.5 kg,Uso general en obra gris,Cemento y concreto,saco,9.75,1,1,false,cemento|bolsa de cemento|saco de cemento|cemento gris,35,10,/img/categorias/cemento.svg
-CEM-002,Cemento blanco 25 kg,Para acabados y juntas decorativas,Cemento y concreto,saco,14.50,1,1,false,cemento blanco|bolsa de cemento blanco,120,10,/img/categorias/cemento.svg
-CEM-003,Mortero de pega 40 kg,Mezcla lista para pegar bloque y ladrillo,Cemento y concreto,saco,6.80,1,1,false,mortero|mezcla para pegar|pega,80,10,/img/categorias/cemento.svg
-CEM-004,Concreto premezclado 210 kg/cm2,Entrega por metro cubico,Cemento y concreto,m³,98.00,1,1,true,concreto|premezclado|concreto premezclado|mezcla,60,10,/img/categorias/cemento.svg
-CEM-005,Aditivo impermeabilizante 1 galón,Para morteros y concretos,Cemento y concreto,galón,12.30,1,1,false,impermeabilizante|aditivo|sika,45,10,/img/categorias/cemento.svg
-CEM-006,Cal hidratada 20 kg,Para repellos y mezclas,Cemento y concreto,saco,4.90,1,1,false,cal|cal hidratada,0,10,/img/categorias/cemento.svg
-ACE-001,"Varilla corrugada 3/8"" x 6 m",Acero de refuerzo grado 40,Acero y varilla,unidad,4.20,1,1,false,varilla|varilla de 3/8|hierro de 3/8|fierro de 3/8|corrugado,200,10,/img/categorias/acero.svg
-ACE-002,"Varilla corrugada 1/2"" x 6 m",Acero de refuerzo grado 40,Acero y varilla,unidad,7.60,1,1,false,varilla|varilla de 1/2|hierro de 1/2|fierro de 1/2|corrugado,150,10,/img/categorias/acero.svg
-ACE-003,Alambre de amarre 1 kg,Alambre recocido calibre 18,Acero y varilla,unidad,2.35,1,1,false,alambre|alambre de amarre|alambre recocido,90,10,/img/categorias/acero.svg
-ACE-004,Malla electrosoldada 6x6,Panel de 2.40 x 6 m,Acero y varilla,unidad,38.00,1,1,false,malla|malla electrosoldada|malla de refuerzo,6,10,/img/categorias/acero.svg
-ACE-005,"Angulo de acero 1"" x 6 m",Perfil estructural,Acero y varilla,unidad,11.40,1,1,false,angulo|perfil angular|angular,40,10,/img/categorias/acero.svg
-ACE-006,Clavos de 3 pulgadas 1 lb,Clavo para madera y formaleta,Acero y varilla,unidad,1.90,1,1,false,clavos|clavo de 3|clavos de tres pulgadas,70,10,/img/categorias/acero.svg
-BLO-001,Bloque de concreto 15 cm,Bloque estructural 15 x 20 x 40 cm,Bloques y agregados,unidad,0.85,1,1,false,block|bloque|bloques|bloque de 15|blocks,8,10,/img/categorias/bloques.svg
-BLO-002,Bloque de concreto 10 cm,Bloque divisorio 10 x 20 x 40 cm,Bloques y agregados,unidad,0.68,1,1,false,block de 10|bloque de 10|bloque delgado,3000,10,/img/categorias/bloques.svg
-BLO-003,Bloque de concreto 20 cm,Bloque estructural 20 x 20 x 40 cm,Bloques y agregados,unidad,1.05,1,1,false,block de 20|bloque de 20|bloque grueso,2500,10,/img/categorias/bloques.svg
-BLO-004,Arena de río,Entrega por metro cubico,Bloques y agregados,m³,22.00,1,1,true,arena|arena de rio|arena fina,0,10,/img/categorias/bloques.svg
-BLO-005,Piedra triturada 3/4,Grava para concreto por metro cubico,Bloques y agregados,m³,26.50,1,1,true,piedra|grava|piedrín|piedra triturada,70,10,/img/categorias/bloques.svg
-BLO-006,Ladrillo de barro cocido,Ladrillo común 6 x 11 x 24 cm,Bloques y agregados,unidad,0.42,1,1,false,ladrillo|ladrillo de barro|ladrillos,5000,10,/img/categorias/bloques.svg
-PIN-001,Pintura látex blanca 1 galón,Interior y exterior acabado mate,Pinturas,galón,18.90,1,1,false,pintura|pintura blanca|latex|pintura de agua,55,10,/img/categorias/pinturas.svg
-PIN-002,Pintura látex blanca 5 galones,Cubeta interior y exterior,Pinturas,unidad,82.00,1,1,false,cubeta de pintura|pintura blanca|cubeta|latex,30,10,/img/categorias/pinturas.svg
-PIN-003,Pintura anticorrosiva gris 1 galón,Para metal y estructuras,Pinturas,galón,21.50,1,1,false,anticorrosivo|pintura para metal|pintura anticorrosiva,9,10,/img/categorias/pinturas.svg
-PIN-004,Sellador acrílico 1 galón,Base para paredes nuevas,Pinturas,galón,15.20,1,1,false,sellador|sellador de paredes|base,40,10,/img/categorias/pinturas.svg
-PIN-005,Thinner 1 galón,Diluyente para esmaltes y anticorrosivos,Pinturas,galón,9.40,1,1,false,thinner|tiner|diluyente|aguarrás,35,10,/img/categorias/pinturas.svg
-PIN-006,Brocha de 4 pulgadas,Cerda sintética,Pinturas,unidad,3.75,1,1,false,brocha|brochas|brocha de 4,100,10,/img/categorias/pinturas.svg
-ELE-001,Cable THHN 12 AWG,Cobre aislado por metro,Electricidad y plomería,metro,0.95,1,1,true,cable|cable electrico|cable de 12|alambre electrico,500,10,/img/categorias/electricidad.svg
-ELE-002,Caja de breakers 4 espacios,Centro de carga monofásico,Electricidad y plomería,unidad,24.00,1,1,false,caja de breakers|centro de carga|panel electrico,20,10,/img/categorias/electricidad.svg
-ELE-003,Tubo PVC 1/2 pulgada x 6 m,Para agua fría,Electricidad y plomería,unidad,3.30,1,1,false,tubo|tubo pvc|tuberia|tubo de media,150,10,/img/categorias/electricidad.svg
-ELE-004,Tubo PVC 2 pulgadas x 6 m,Para drenaje,Electricidad y plomería,unidad,8.90,1,1,false,tubo de drenaje|tubo de 2|tubo pvc de 2|drenaje,60,10,/img/categorias/electricidad.svg
-ELE-005,Pegamento para PVC 1/4 galón,Cemento solvente,Electricidad y plomería,unidad,7.20,1,1,false,pegamento|pegamento pvc|cemento para pvc,45,10,/img/categorias/electricidad.svg
-ELE-006,Interruptor sencillo,Con placa blanca,Electricidad y plomería,unidad,2.80,1,1,false,interruptor|switch|apagador,200,10,/img/categorias/electricidad.svg
+CEM-001,Cemento gris 42.5 kg,Uso general en obra gris,Cemento y concreto,saco,9.75,1,1,false,cemento|bolsa de cemento|saco de cemento|cemento gris|cemento portland|cemento corriente,35,10,/img/categorias/cemento.svg
+CEM-002,Cemento blanco 25 kg,Para acabados y juntas decorativas,Cemento y concreto,saco,14.50,1,1,false,cemento blanco|bolsa de cemento blanco|cemento para acabados,120,10,/img/categorias/cemento.svg
+CEM-003,Mortero de pega 40 kg,Mezcla lista para pegar bloque y ladrillo,Cemento y concreto,saco,6.80,1,1,false,mortero|mezcla para pegar|pega|pega para bloque|pegamento para bloque|mezcla de pega,80,10,/img/categorias/cemento.svg
+CEM-004,Concreto premezclado 210 kg/cm2,Entrega por metro cubico,Cemento y concreto,m³,98.00,1,1,true,concreto|premezclado|concreto premezclado|mezcla|hormigón|hormigon premezclado|concreto ready mix|mezcla lista,60,10,/img/categorias/cemento.svg
+CEM-005,Aditivo impermeabilizante 1 galón,Para morteros y concretos,Cemento y concreto,galón,12.30,1,1,false,impermeabilizante|aditivo|sika|impermeabilizante para mezcla|hidrófugo,45,10,/img/categorias/cemento.svg
+CEM-006,Cal hidratada 20 kg,Para repellos y mezclas,Cemento y concreto,saco,4.90,1,1,false,cal|cal hidratada|cal apagada|cal viva hidratada,0,10,/img/categorias/cemento.svg
+ACE-001,"Varilla corrugada 3/8"" x 6 m",Acero de refuerzo grado 40,Acero y varilla,unidad,4.20,1,1,false,varilla|varilla de 3/8|hierro de 3/8|fierro de 3/8|corrugado|acero de refuerzo de 3/8|cabilla de 3/8|varilla de 10 mm,200,10,/img/categorias/acero.svg
+ACE-002,"Varilla corrugada 1/2"" x 6 m",Acero de refuerzo grado 40,Acero y varilla,unidad,7.60,1,1,false,varilla|varilla de 1/2|hierro de 1/2|fierro de 1/2|corrugado|acero de refuerzo de 1/2|cabilla de 1/2|varilla de 12 mm,150,10,/img/categorias/acero.svg
+ACE-003,Alambre de amarre 1 kg,Alambre recocido calibre 18,Acero y varilla,unidad,2.35,1,1,false,alambre|alambre de amarre|alambre recocido|alambre negro|alambrón de amarre|alambre de atar,90,10,/img/categorias/acero.svg
+ACE-004,Malla electrosoldada 6x6,Panel de 2.40 x 6 m,Acero y varilla,unidad,38.00,1,1,false,malla|malla electrosoldada|malla de refuerzo|malla de acero|mallazo|malla soldada,6,10,/img/categorias/acero.svg
+ACE-005,"Angulo de acero 1"" x 6 m",Perfil estructural,Acero y varilla,unidad,11.40,1,1,false,angulo|perfil angular|angular|angulo de hierro|perfil en L,40,10,/img/categorias/acero.svg
+ACE-006,Clavos de 3 pulgadas 1 lb,Clavo para madera y formaleta,Acero y varilla,unidad,1.90,1,1,false,clavos|clavo de 3|clavos de tres pulgadas|puntillas|clavos de 3,70,10,/img/categorias/acero.svg
+BLO-001,Bloque de concreto 15 cm,Bloque estructural 15 x 20 x 40 cm,Bloques y agregados,unidad,0.85,1,1,false,block|bloque|bloques|bloque de 15|blocks|bloque de concreto|bloque de cemento|bloque de hormigón|ladrillo de concreto|cimbra de 15,8,10,/img/categorias/bloques.svg
+BLO-002,Bloque de concreto 10 cm,Bloque divisorio 10 x 20 x 40 cm,Bloques y agregados,unidad,0.68,1,1,false,block de 10|bloque de 10|bloque delgado|ladrillo de concreto de 10,3000,10,/img/categorias/bloques.svg
+BLO-003,Bloque de concreto 20 cm,Bloque estructural 20 x 20 x 40 cm,Bloques y agregados,unidad,1.05,1,1,false,block de 20|bloque de 20|bloque grueso|ladrillo de concreto de 20,2500,10,/img/categorias/bloques.svg
+BLO-004,Arena de río,Entrega por metro cubico,Bloques y agregados,m³,22.00,1,1,true,arena|arena de rio|arena fina|arena lavada|arena de pega,0,10,/img/categorias/bloques.svg
+BLO-005,Piedra triturada 3/4,Grava para concreto por metro cubico,Bloques y agregados,m³,26.50,1,1,true,piedra|grava|piedrín|piedra triturada|gravilla|piedra picada|ripio|piedra triturada de río|piedra chancada|chispa,70,10,/img/categorias/bloques.svg
+BLO-006,Ladrillo de barro cocido,Ladrillo común 6 x 11 x 24 cm,Bloques y agregados,unidad,0.42,1,1,false,ladrillo|ladrillo de barro|ladrillos|ladrillo cocido|ladrillo rojo|tabique|ladrillo de arcilla,5000,10,/img/categorias/bloques.svg
+PIN-001,Pintura látex blanca 1 galón,Interior y exterior acabado mate,Pinturas,galón,18.90,1,1,false,pintura|pintura blanca|latex|pintura de agua|pintura de látex|latex blanco,55,10,/img/categorias/pinturas.svg
+PIN-002,Pintura látex blanca 5 galones,Cubeta interior y exterior,Pinturas,unidad,82.00,1,1,false,cubeta de pintura|pintura blanca|cubeta|latex|cubo de pintura|balde de pintura|caneca de pintura,30,10,/img/categorias/pinturas.svg
+PIN-003,Pintura anticorrosiva gris 1 galón,Para metal y estructuras,Pinturas,galón,21.50,1,1,false,anticorrosivo|pintura para metal|pintura anticorrosiva|pintura antioxidante|fondo anticorrosivo,9,10,/img/categorias/pinturas.svg
+PIN-004,Sellador acrílico 1 galón,Base para paredes nuevas,Pinturas,galón,15.20,1,1,false,sellador|sellador de paredes|base|fijador|imprimante,40,10,/img/categorias/pinturas.svg
+PIN-005,Thinner 1 galón,Diluyente para esmaltes y anticorrosivos,Pinturas,galón,9.40,1,1,false,thinner|tiner|diluyente|aguarrás|disolvente,35,10,/img/categorias/pinturas.svg
+PIN-006,Brocha de 4 pulgadas,Cerda sintética,Pinturas,unidad,3.75,1,1,false,brocha|brochas|brocha de 4|pincel,100,10,/img/categorias/pinturas.svg
+ELE-001,Cable THHN 12 AWG,Cobre aislado por metro,Electricidad y plomería,metro,0.95,1,1,true,cable|cable electrico|cable de 12|alambre electrico|cable de cobre|cable THHN,500,10,/img/categorias/electricidad.svg
+ELE-002,Caja de breakers 4 espacios,Centro de carga monofásico,Electricidad y plomería,unidad,24.00,1,1,false,caja de breakers|centro de carga|panel electrico|tablero eléctrico|caja de fusibles|panel de breakers,20,10,/img/categorias/electricidad.svg
+ELE-003,Tubo PVC 1/2 pulgada x 6 m,Para agua fría,Electricidad y plomería,unidad,3.30,1,1,false,tubo|tubo pvc|tuberia|tubo de media|tubería de media pulgada|caño de 1/2|tubo de agua,150,10,/img/categorias/electricidad.svg
+ELE-004,Tubo PVC 2 pulgadas x 6 m,Para drenaje,Electricidad y plomería,unidad,8.90,1,1,false,tubo de drenaje|tubo de 2|tubo pvc de 2|drenaje|tubería de 2 pulgadas|caño de 2|tubo sanitario,60,10,/img/categorias/electricidad.svg
+ELE-005,Pegamento para PVC 1/4 galón,Cemento solvente,Electricidad y plomería,unidad,7.20,1,1,false,pegamento|pegamento pvc|cemento para pvc|soldadura pvc|cemento solvente|pegante pvc,45,10,/img/categorias/electricidad.svg
+ELE-006,Interruptor sencillo,Con placa blanca,Electricidad y plomería,unidad,2.80,1,1,false,interruptor|switch|apagador|suiche|interruptor simple,200,10,/img/categorias/electricidad.svg

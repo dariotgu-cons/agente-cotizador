@@ -12,6 +12,11 @@ describe("seed T-1.2", () => {
     expect(cat.every((p) => p.sinonimos.length > 0)).toBe(true);
   });
 
+  it("RN-01.6: sinónimos regionales en el seed", () => {
+    expect(cat.every((p) => p.sinonimos.length >= 3)).toBe(true);
+    expect(cat.find((p) => p.sku === "BLO-005")!.sinonimos).toContain("grava");
+  });
+
   it("existencias: 25 disponibles, 3 bajo, 2 agotados (SPEC-06)", () => {
     const c = { disponible: 0, bajo: 0, agotado: 0 };
     for (const p of cat) c[estadoInventario(p.existencia, p.existencia_minima)]++;
@@ -34,5 +39,11 @@ describe("seed T-1.2", () => {
       "sesiones_por_ip_hora", "sesiones_simultaneas", "contacto_telefono", "contacto_correo", "nombre_empresa",
       "sesion_horas", "max_intentos_login", "bloqueo_minutos", "max_imagen_mb"]) expect(CONFIG).toHaveProperty(k);
     expect(CONFIG.contacto_correo).toMatch(/@yopmail\.com$/);
+  });
+
+  it("parámetros nuevos de SPEC-03 (RN-03.21, RN-03.23, DEC-43)", () => {
+    expect(CONFIG).not.toHaveProperty("modo_microfono_defecto"); // DEC-43
+    expect(CONFIG.umbral_voz).toBe("500");
+    expect(CONFIG.espera_tool_ms).toBe("1500");
   });
 });

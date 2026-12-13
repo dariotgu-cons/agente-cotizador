@@ -65,77 +65,90 @@ export interface CotizacionRepoOpts {
   iva_pct: string;
   /** YYYY-MM-DD en America/El_Salvador. */
   hoy: () => string;
+  /** Reglas de precio (p. ej. con caché TTL corto). Por defecto se leen de la base. */
+  reglas?: () => Promise<ReglaPrecio[]>;
 }
 
 export function createCotizacionRepo(db: Db, opts: CotizacionRepoOpts): CotizacionRepo {
   return {
     async obtenerBorrador(conversacionId): Promise<Borrador | null> {
-      const [c] = await db.select().from(cotizaciones).where(eq(cotizaciones.conversacionId, conversacionId));
-      if (!c || c.estado !== "borrador") return null;
-      const items = await db
-        .select()
-        .from(cotizacionItems)
-        .where(eq(cotizacionItems.cotizacionId, c.id))
+      // Un solo viaje: cabecera + ítems (LEFT JOIN) en lugar de dos consultas secuenciales.
+      const rows = await db
+        .select({ c: cotizaciones, i: cotizacionItems })
+        .from(cotizaciones)
+        .leftJoin(cotizacionItems, eq(cotizacionItems.cotizacionId, cotizaciones.id))
+        .where(eq(cotizaciones.conversacionId, conversacionId))
         .orderBy(cotizacionItems.creadoEn);
+      const c = rows[0]?.c;
+      if (!c || c.estado !== "borrador") return null;
       return {
         cliente_id: c.clienteId,
-        lineas: items.map((i) => ({
-          sku: i.sku,
-          cantidad: Number(i.cantidad),
-          precio_unitario: i.precioUnitario,
-          nombre: i.nombre,
-          unidad: i.unidad,
-          sujeto_disponibilidad: i.sujetoDisponibilidad,
-        })),
+        lineas: rows.flatMap(({ i }) =>
+          i
+            ? [{
+                sku: i.sku,
+                cantidad: Number(i.cantidad),
+                precio_unitario: i.precioUnitario,
+                nombre: i.nombre,
+                unidad: i.unidad,
+                sujeto_disponibilidad: i.sujetoDisponibilidad,
+              }]
+            : [],
+        ),
       };
     },
 
     async guardarLineas(conversacionId, lineas: LineaGuardada[]) {
-      const reglas = await cargarReglas(db);
-      await db.transaction(async (tx) => {
-        let c = (await tx.select().from(cotizaciones).where(eq(cotizaciones.conversacionId, conversacionId)))[0];
-        if (lineas.length === 0) {
-          if (c) await tx.delete(cotizaciones).where(eq(cotizaciones.id, c.id)); // RN-02.10: items en cascada
-          return;
-        }
-        if (!c) {
-          const [conv] = await tx.select().from(conversaciones).where(eq(conversaciones.id, conversacionId));
-          c = (await tx.insert(cotizaciones).values({ conversacionId, clienteId: conv?.clienteId ?? null }).returning())[0]!;
-        }
-        const cot = c;
-        const ids = await tx.select({ sku: productos.sku, id: productos.id }).from(productos);
-        const porSku = new Map(ids.map((p) => [p.sku, p.id]));
-        const calc = calcularCotizacion(
-          lineas.map((l) => ({ sku: l.sku, cantidad: l.cantidad, precio_unitario: l.precio_unitario })),
-          reglas,
-          { iva_pct: opts.iva_pct },
-          opts.hoy(),
-        );
-        await tx.delete(cotizacionItems).where(eq(cotizacionItems.cotizacionId, cot.id));
-        await tx.insert(cotizacionItems).values(
-          lineas.map((l, i) => {
-            const k = calc.lineas[i]!;
-            return {
-              cotizacionId: cot.id,
-              productoId: porSku.get(l.sku)!,
-              sku: l.sku,
-              nombre: l.nombre,
-              unidad: l.unidad,
-              cantidad: String(l.cantidad),
-              precioUnitario: l.precio_unitario,
-              brutoLinea: k.bruto,
-              pctDescuento: k.pct_descuento,
-              descuentoLinea: k.descuento,
-              netoLinea: k.neto,
-              sujetoDisponibilidad: l.sujeto_disponibilidad,
-            };
-          }),
-        );
-        await tx
-          .update(cotizaciones)
-          .set({ subtotalNeto: calc.subtotal_neto, iva: calc.iva, total: calc.total })
-          .where(eq(cotizaciones.id, cot.id));
-      });
+      if (lineas.length === 0) {
+        await db.delete(cotizaciones).where(eq(cotizaciones.conversacionId, conversacionId)); // RN-02.10: items en cascada
+        return;
+      }
+      const calc = calcularCotizacion(
+        lineas.map((l) => ({ sku: l.sku, cantidad: l.cantidad, precio_unitario: l.precio_unitario })),
+        await (opts.reglas ?? (() => cargarReglas(db)))(),
+        { iva_pct: opts.iva_pct },
+        opts.hoy(),
+      );
+      const filas = JSON.stringify(
+        lineas.map((l, i) => {
+          const k = calc.lineas[i]!;
+          return {
+            ord: i, sku: l.sku, nombre: l.nombre, unidad: l.unidad, cantidad: String(l.cantidad),
+            precio_unitario: l.precio_unitario, bruto: k.bruto, pct: k.pct_descuento, descuento: k.descuento, neto: k.neto,
+            sujeto: l.sujeto_disponibilidad,
+          };
+        }),
+      );
+      // Una sola sentencia atómica (cabecera + ítems): cada viaje a la base cuesta ~140 ms y antes eran ~9.
+      // Los ítems se actualizan por (cotizacion_id, sku) y se borran solo los que ya no están: filas disjuntas.
+      await db.execute(sql`
+        with l as (
+          select * from jsonb_to_recordset(${filas}::jsonb) as x(
+            ord int, sku text, nombre text, unidad text, cantidad text, precio_unitario text,
+            bruto text, pct text, descuento text, neto text, sujeto boolean)
+        ), cot as (
+          insert into cotizaciones (conversacion_id, cliente_id, subtotal_neto, iva, total)
+          values (${conversacionId}, (select cliente_id from conversaciones where id = ${conversacionId}),
+                  ${calc.subtotal_neto}::numeric, ${calc.iva}::numeric, ${calc.total}::numeric)
+          on conflict (conversacion_id) do update
+            set subtotal_neto = excluded.subtotal_neto, iva = excluded.iva, total = excluded.total
+          returning id
+        ), del as (
+          delete from cotizacion_items
+          where cotizacion_id in (select id from cot) and sku not in (select sku from l)
+        )
+        insert into cotizacion_items (cotizacion_id, producto_id, sku, nombre, unidad, cantidad, precio_unitario,
+          bruto_linea, pct_descuento, descuento_linea, neto_linea, sujeto_disponibilidad, creado_en)
+        select cot.id, p.id, l.sku, l.nombre, l.unidad, l.cantidad::numeric, l.precio_unitario::numeric,
+          l.bruto::numeric, l.pct::numeric, l.descuento::numeric, l.neto::numeric, l.sujeto,
+          now() + l.ord * interval '1 microsecond'
+        from cot cross join l join productos p on p.sku = l.sku
+        on conflict (cotizacion_id, sku) do update set
+          nombre = excluded.nombre, unidad = excluded.unidad, cantidad = excluded.cantidad,
+          precio_unitario = excluded.precio_unitario, bruto_linea = excluded.bruto_linea,
+          pct_descuento = excluded.pct_descuento, descuento_linea = excluded.descuento_linea,
+          neto_linea = excluded.neto_linea, sujeto_disponibilidad = excluded.sujeto_disponibilidad
+      `);
     },
 
     async registrarCliente(conversacionId, nombre, empresa) {
