@@ -157,6 +157,16 @@ describe("puente Gemini Live", () => {
     expect(s.links[0]!.link.responses).toHaveLength(3);
   });
 
+  it("RN-01.12: la imagen va al navegador pero no al modelo", async () => {
+    const salida = { resultados: [{ sku: "A", imagen_url: "/a.svg" }], categorias_disponibles: [] };
+    const s = setup({ ejecutar: async () => salida });
+    await tick();
+    s.msg({ toolCall: { functionCalls: [{ id: "f", name: "buscar_productos", args: {} }] } });
+    await tick();
+    expect(JSON.stringify(s.links[0]!.link.responses)).not.toContain("imagen_url");
+    expect(s.sent).toContainEqual({ type: "productos_sugeridos", productos: salida.resultados });
+  });
+
   it("pedir_correo emite el evento y espera el mensaje correo del cliente", async () => {
     const s = setup();
     await tick();

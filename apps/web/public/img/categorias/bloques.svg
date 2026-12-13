@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" role="img" aria-label="Bloques y agregados">
+  <rect width="400" height="400" fill="#e8ebee"/>
+  <g fill="#4a5563"><path d="M90 185h105v65H90zM205 185h105v65H205zM148 110h105v65H148z"/></g>
+  <text x="200" y="345" text-anchor="middle" font-family="system-ui, sans-serif" font-size="30" fill="#374151">Bloques y agregados</text>
+</svg>

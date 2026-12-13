@@ -26,3 +26,10 @@ export function vistaModelo(tool: string, salida: unknown): unknown {
     ...(totalFinal !== undefined ? { total_cotizacion_con_iva: totalFinal } : {}),
   };
 }
+
+/** La imagen no se envía al modelo (RN-01.12, DEC-21): se quita de `resultados`; el navegador usa la salida original. */
+export function sinImagenes(salida: unknown): unknown {
+  const resultados = (salida as { resultados?: unknown } | null)?.resultados;
+  if (!Array.isArray(resultados)) return salida;
+  return { ...(salida as object), resultados: resultados.map(({ imagen_url: _imagen, ...r }) => r) };
+}

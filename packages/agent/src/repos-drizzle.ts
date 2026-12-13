@@ -41,6 +41,18 @@ export function createCatalogoRepo(db: Db): CatalogoRepo {
   };
 }
 
+/** Imagen del producto, incluidos los inactivos (RN-07.17). */
+export function createImagenRepo(db: Db) {
+  return {
+    async existe(sku: string): Promise<boolean> {
+      return (await db.select({ id: productos.id }).from(productos).where(eq(productos.sku, sku))).length > 0;
+    },
+    async guardarUrl(sku: string, url: string | null): Promise<void> {
+      await db.update(productos).set({ imagenUrl: url, actualizadoEn: sql`now()` }).where(eq(productos.sku, sku));
+    },
+  };
+}
+
 export async function cargarReglas(db: Db): Promise<ReglaPrecio[]> {
   const rows = await db
     .select({ sku: productos.sku, cantidadMin: reglasPrecio.cantidadMin, pct: reglasPrecio.pct, tipo: reglasPrecio.tipo,
