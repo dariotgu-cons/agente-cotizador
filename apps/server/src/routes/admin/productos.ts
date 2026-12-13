@@ -2,7 +2,7 @@
 // Contrato de SPEC-07: errores de validación con 422 y `{ errores: { campo: mensaje } }`.
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { z } from "zod";
-import { estadoInventario, normalizar } from "@paula/agent";
+import { cargarConfig, estadoInventario, normalizar } from "@paula/agent";
 import { createProductosAdminRepo, type ProductoAdmin, type Tramo } from "@paula/db";
 import type { AdminContext } from "./index.js";
 
@@ -177,11 +177,19 @@ export function productosRoutes(context: AdminContext) {
       return permitidas.includes(unidad) ? null : `Unidad no permitida. Usa: ${permitidas.join(", ")}.`;
     };
 
+    /** Marca del panel (RN-07.16). */
+    const nombreEmpresa = async () =>
+      (context.db ? (await cargarConfig(context.db)).nombre_empresa : undefined) ?? "Materiales Horizonte"; // DEC-10
+
     app.get("/productos", async (req, reply) => {
       const filtros = filtrosSchema.safeParse(req.query);
       if (!filtros.success) return invalido(reply, erroresDe(filtros.error));
       const { q, categoria, estado, activo } = filtros.data;
-      const [todos, unidades] = await Promise.all([repo.listar(), repo.unidadesPermitidas()]);
+      const [todos, unidades, nombre_empresa] = await Promise.all([
+        repo.listar(),
+        repo.unidadesPermitidas(),
+        nombreEmpresa(),
+      ]);
       const consulta = q ? normalizar(q) : null;
       const cat = categoria ? normalizar(categoria) : null;
       const lista = todos
@@ -195,7 +203,7 @@ export function productosRoutes(context: AdminContext) {
         )
         .sort((a, b) => a.sku.localeCompare(b.sku));
       const categorias = [...new Set(todos.map((p) => p.categoria))].sort((a, b) => a.localeCompare(b, "es"));
-      return { productos: lista, categorias, unidades };
+      return { productos: lista, categorias, unidades, nombre_empresa };
     });
 
     app.post("/productos", async (req, reply) => {
