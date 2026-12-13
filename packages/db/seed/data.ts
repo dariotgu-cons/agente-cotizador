@@ -85,6 +85,7 @@ export const CONFIG: Record<string, string> = {
   max_intentos_login: "5",
   bloqueo_minutos: "15",
   max_imagen_mb: "2",
+  unidades_permitidas: "unidad,saco,metro,m²,m³,galón,caja",
 };
 
 export function estadoInventario(existencia: string, minima: string): "agotado" | "bajo" | "disponible" {
