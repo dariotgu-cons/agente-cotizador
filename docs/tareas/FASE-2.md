@@ -59,9 +59,10 @@ Estado: CERRADA (2026-12-13, DEC-47), con los pendientes del final de este archi
 - Hecho cuando: Paula no dice montos por producto salvo que se los pidan; la revisión final es única, con todas las líneas y el total; tras un cambio dice solo lo cambiado y el total; al finalizar solo menciona el enlace y se despide; un producto exacto con cantidad se agrega sin confirmar (CA-04.13, CA-04.14, CA-04.19, CA-04.20, CA-04.21).
 
 ## Pendientes al cierre (DEC-47)
-- Latencia: la mediana (~2.0 s) sigue sobre la meta de < 1.5 s de CA-03.11 y solo se midieron 3 conversaciones de 10.
+- Latencia: la mediana (~2.0 s) sigue sobre la meta de < 1.5 s de CA-03.11 y con la versión final solo se midieron 3 conversaciones de 10.
 - Verificaciones manuales sin resultado registrado:
-  - CA-03.3, CA-03.12 (10 conversaciones) y CA-04.9.
+  - CA-03.3.
+  - CA-04.9: falló en la segunda ronda (PR #21); tras la corrección (PR #45) no hay nueva verificación registrada.
   - CA-03.2 en Chrome Android y Safari iOS, y CA-03.20 (saludo completo y una sola vez).
   - CA de T-2.4 en un celular de 360 px.
   - CA-04.13, CA-04.14 y CA-04.18 a CA-04.21 con Paula por voz (T-2.9, T-2.11).

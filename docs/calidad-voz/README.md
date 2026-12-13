@@ -25,5 +25,5 @@ meta y se midieron 3 conversaciones de 10; aceptado por ahora para la demo (DEC-
 ## Lista de verificación manual
 - [ ] CA-03.3
 - [ ] CA-03.11
-- [ ] CA-03.12
+- [x] CA-03.12: Paula siempre tuteó, confirmado por Dario (comentario del 2026-12-13 en PR #21)
 - [ ] CA-04.9
