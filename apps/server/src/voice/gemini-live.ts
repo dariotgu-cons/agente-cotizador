@@ -1,6 +1,6 @@
 // Puente Gemini Live (T-2.2): SPEC-03 RN-03.5, RN-03.8, RN-03.12, RN-03.18 a RN-03.21, RN-03.23, RN-03.24; SPEC-04 RN-04.15.
 // El navegador nunca habla con Gemini (regla dura 4): este módulo vive en el servidor.
-import { GoogleGenAI, Modality, StartSensitivity, type LiveConnectConfig, type FunctionDeclaration } from "@google/genai";
+import { EndSensitivity, GoogleGenAI, Modality, StartSensitivity, type LiveConnectConfig, type FunctionDeclaration } from "@google/genai";
 import type { AudioDump } from "./audio-dump.js";
 import type { FraseEspera } from "./frase-espera.js";
 import { createMetricsTracker, type VoiceMetricsRecord } from "./metrics.js";
@@ -91,6 +91,8 @@ export const DEFAULT_VOICE_LIMITS: VoiceLimits = {
 };
 /** Audio bajo que aún se deja pasar tras la voz, para no recortar finales de palabra. */
 const COLA_VOZ_MS = 600;
+/** Silencio con el que Gemini da por terminado lo que dijo el cliente (T-2.6, CA-03.11). Menos = pausas cortadas. */
+const VAD_SILENCIO_MS = 500;
 /** Ventana de energía del micrófono que se registra con cada `interrupted`. */
 const VENTANA_ENERGIA_MS = 1_000;
 const MAX_AVISOS = 2;
@@ -115,7 +117,11 @@ export function buildLiveConfig(
     ...(declarations.length ? { tools: [{ functionDeclarations: declarations }] } : {}),
     // Menos sensible al inicio de voz: máquinas y golpes no deben cortar a Paula (RN-03.21).
     realtimeInputConfig: {
-      automaticActivityDetection: { startOfSpeechSensitivity: StartSensitivity.START_SENSITIVITY_LOW },
+      automaticActivityDetection: {
+        startOfSpeechSensitivity: StartSensitivity.START_SENSITIVITY_LOW,
+        endOfSpeechSensitivity: EndSensitivity.END_SENSITIVITY_HIGH,
+        silenceDurationMs: VAD_SILENCIO_MS,
+      },
     },
     inputAudioTranscription: {},
     outputAudioTranscription: {},

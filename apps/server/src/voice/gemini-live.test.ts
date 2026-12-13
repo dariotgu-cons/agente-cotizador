@@ -89,6 +89,11 @@ describe("buildLiveConfig (RN-03.12)", () => {
     expect(c.inputAudioTranscription).toBeDefined();
     expect(c.outputAudioTranscription).toBeDefined();
   });
+  it("T-2.6: cierra el turno del cliente antes para responder más rápido (CA-03.11)", () => {
+    const vad = buildLiveConfig("p", null, []).realtimeInputConfig?.automaticActivityDetection;
+    expect(vad?.endOfSpeechSensitivity).toBe("END_SENSITIVITY_HIGH");
+    expect(vad?.silenceDurationMs).toBe(500);
+  });
   it("sin handle activa reanudación igualmente", () => {
     expect(buildLiveConfig("p", null, []).sessionResumption).toEqual({});
   });

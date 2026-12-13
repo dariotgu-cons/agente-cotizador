@@ -4,15 +4,23 @@ import {
   clientes, configuracion, conversaciones, cotizacionItems, cotizaciones, folioContadores, productos, reglasPrecio,
   type Db,
 } from "@paula/db";
+import { z } from "zod";
 import { calcularCotizacion, type ReglaPrecio } from "./pricing.js";
 import type { CatalogoRepo, ProductoCatalogo } from "./tools/buscar-productos.js";
 import type { Borrador, CotizacionRepo, LineaGuardada } from "./tools/cotizacion.js";
+
+// Latencia de voz (T-2.6): postgres.js describe toda consulta con parámetros sin tipo antes de ejecutarla
+// (2 viajes de ~125 ms). En el turno de voz se consulta sin parámetros o declarando su tipo (1 viaje).
+const OID = { text: 25, numeric: 1700, uuid: 2950 } as const;
+
+/** Literal SQL de un uuid. Solo tras validarlo: nunca acepta otro texto (regla dura 5). */
+const uuidLiteral = (v: string) => sql.raw(`'${z.string().uuid().parse(v)}'`);
 
 /** Sin caché: refleja la base en cada llamada (CA-01.7, RN-06.4). */
 export function createCatalogoRepo(db: Db): CatalogoRepo {
   return {
     async listarActivos(): Promise<ProductoCatalogo[]> {
-      const rows = await db.select().from(productos).where(eq(productos.activo, true));
+      const rows = await db.select().from(productos).where(sql`${productos.activo}`); // sin parámetro
       return rows.map((p) => ({
         sku: p.sku,
         nombre: p.nombre,
@@ -77,7 +85,7 @@ export function createCotizacionRepo(db: Db, opts: CotizacionRepoOpts): Cotizaci
         .select({ c: cotizaciones, i: cotizacionItems })
         .from(cotizaciones)
         .leftJoin(cotizacionItems, eq(cotizacionItems.cotizacionId, cotizaciones.id))
-        .where(eq(cotizaciones.conversacionId, conversacionId))
+        .where(eq(cotizaciones.conversacionId, uuidLiteral(conversacionId)))
         .orderBy(cotizacionItems.creadoEn);
       const c = rows[0]?.c;
       if (!c) return null;
@@ -127,15 +135,18 @@ export function createCotizacionRepo(db: Db, opts: CotizacionRepoOpts): Cotizaci
       // Una sola sentencia atómica (cabecera + ítems): cada viaje a la base cuesta ~140 ms y antes eran ~9.
       // Si la cotización ya no es borrador, "cot" sale vacío y no se escribe nada (RN-04.6).
       // Los ítems se actualizan por (cotizacion_id, sku) y se borran solo los que ya no están: filas disjuntas.
-      await db.execute(sql`
+      const c = db.$client;
+      const conv = c.typed(conversacionId, OID.uuid);
+      const monto = (v: string) => c.typed(v, OID.numeric);
+      await c`
         with l as (
-          select * from jsonb_to_recordset(${filas}::jsonb) as x(
+          select * from jsonb_to_recordset(${c.typed(filas, OID.text)}::text::jsonb) as x(
             ord int, sku text, nombre text, unidad text, cantidad text, precio_unitario text,
             bruto text, pct text, descuento text, neto text, sujeto boolean)
         ), cot as (
           insert into cotizaciones (conversacion_id, cliente_id, subtotal_neto, iva, total)
-          values (${conversacionId}, (select cliente_id from conversaciones where id = ${conversacionId}),
-                  ${calc.subtotal_neto}::numeric, ${calc.iva}::numeric, ${calc.total}::numeric)
+          values (${conv}, (select cliente_id from conversaciones where id = ${conv}),
+                  ${monto(calc.subtotal_neto)}, ${monto(calc.iva)}, ${monto(calc.total)})
           on conflict (conversacion_id) do update
             set subtotal_neto = excluded.subtotal_neto, iva = excluded.iva, total = excluded.total
             where cotizaciones.estado = 'borrador'
@@ -155,22 +166,31 @@ export function createCotizacionRepo(db: Db, opts: CotizacionRepoOpts): Cotizaci
           precio_unitario = excluded.precio_unitario, bruto_linea = excluded.bruto_linea,
           pct_descuento = excluded.pct_descuento, descuento_linea = excluded.descuento_linea,
           neto_linea = excluded.neto_linea, sujeto_disponibilidad = excluded.sujeto_disponibilidad
-      `);
+      `;
     },
 
     async registrarCliente(conversacionId, nombre, empresa) {
-      return db.transaction(async (tx) => {
-        const [conv] = await tx.select().from(conversaciones).where(eq(conversaciones.id, conversacionId));
-        let id = conv?.clienteId ?? null;
-        if (id) {
-          await tx.update(clientes).set({ nombre, empresa }).where(eq(clientes.id, id));
-        } else {
-          id = (await tx.insert(clientes).values({ nombre, empresa }).returning({ id: clientes.id }))[0]!.id;
-          await tx.update(conversaciones).set({ clienteId: id }).where(eq(conversaciones.id, conversacionId));
-        }
-        await tx.update(cotizaciones).set({ clienteId: id }).where(eq(cotizaciones.conversacionId, conversacionId));
-        return id;
-      });
+      // Una sola sentencia atómica: con transacción eran unos 10 viajes a la base.
+      const c = db.$client;
+      const conv = c.typed(conversacionId, OID.uuid);
+      const n = c.typed(nombre, OID.text);
+      const e = c.typed(empresa, OID.text);
+      const [fila] = await c<{ id: string }[]>`
+        with conv as (
+          select cliente_id from conversaciones where id = ${conv} for update
+        ), upd as (
+          update clientes set nombre = ${n}, empresa = ${e} where id = (select cliente_id from conv) returning id
+        ), ins as (
+          insert into clientes (nombre, empresa) select ${n}, ${e} from conv where cliente_id is null returning id
+        ), cli as (
+          select id from upd union all select id from ins
+        ), cv as (
+          update conversaciones set cliente_id = (select id from ins) where id = ${conv} and exists (select 1 from ins)
+        ), cot as (
+          update cotizaciones set cliente_id = (select id from cli) where conversacion_id = ${conv}
+        )
+        select id from cli`;
+      return fila!.id;
     },
 
     async guardarCorreo(conversacionId, correo) {
