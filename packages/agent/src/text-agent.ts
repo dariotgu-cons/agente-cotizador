@@ -32,7 +32,7 @@ export const TOOLS: Record<string, ToolDef> = {
     schema: actualizarItemInput,
     run: (d, a) => actualizarItem(d, a),
   },
-  ver_cotizacion: { description: "Devuelve las líneas (cada una con su total_linea, sin IVA) y los totales actuales de la cotización.", schema: z.object({}), run: (d, a) => verCotizacion(d, a) },
+  ver_cotizacion: { description: "Devuelve las líneas y los totales actuales de la cotización. Los montos por línea (total_linea, sin IVA) solo se dicen si el cliente los pide.", schema: z.object({}), run: (d, a) => verCotizacion(d, a) },
   registrar_cliente: {
     description: "Guarda el nombre del contacto (obligatorio) y la empresa (opcional).",
     schema: registrarClienteInput,

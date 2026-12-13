@@ -49,3 +49,8 @@ Meta: desde el celular, el cliente cotiza hablando con Paula y ve la cotización
 - Specs: SPEC-03 RN-03.5, RN-03.8, RN-03.21; DEC-45
 - Archivos: `apps/server/src/voice/gemini-live.ts`
 - Hecho cuando: el micrófono no llega a Gemini hasta que el saludo termina de sonar y después la interrupción funciona como antes (CA-03.20, CA-03.2).
+
+## T-2.11 Sin montos por producto ni confirmaciones de más
+- Specs: SPEC-04 RN-04.2, RN-04.3, RN-04.7, RN-04.17, RN-04.18, RN-04.18a; DEC-46
+- Archivos: `packages/agent/src/prompt.ts`
+- Hecho cuando: Paula no dice montos por producto salvo que se los pidan; la revisión final es única, con todas las líneas y el total; tras un cambio dice solo lo cambiado y el total; al finalizar solo menciona el enlace y se despide; un producto exacto con cantidad se agrega sin confirmar (CA-04.13, CA-04.14, CA-04.19, CA-04.20, CA-04.21).
