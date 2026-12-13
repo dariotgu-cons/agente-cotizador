@@ -1,6 +1,8 @@
 // Modelo de vista puro (sin DOM): estados, eventos del servidor y formato. SPEC-03 RN-03.4/RN-03.15; SPEC-04 RN-04.10 a RN-04.13.
 
-export type UiState = "inicio" | "conectando" | "escuchando" | "hablando" | "error" | "fin";
+import { porcentaje } from "../admin/model.js";
+
+export type UiState ="inicio" | "conectando" | "escuchando" | "hablando" | "error" | "fin";
 
 export interface LineaVista {
   sku: string;
@@ -47,11 +49,10 @@ export function formatCantidad(n: number): string {
   return Number.isInteger(n) ? String(n) : String(Number(n.toFixed(3)));
 }
 
-/** Etiqueta "-N% por volumen" (RN-04.10) o null si no hay descuento. */
+/** Etiqueta "-N% por volumen" (RN-04.10) o null si no hay descuento. `pct` llega como fracción: "0.05" es 5%. */
 export function etiquetaDescuento(pct: string): string | null {
-  const n = Number(pct);
-  if (!Number.isFinite(n) || n <= 0) return null;
-  return `-${Number.isInteger(n) ? n : Number(n.toFixed(2))}% por volumen`;
+  if (!/^\d+(\.\d+)?$/.test(pct) || !/[1-9]/.test(pct)) return null;
+  return `-${porcentaje(pct)}% por volumen`;
 }
 
 /** Hasta 3 tarjetas; descarta cualquier campo de existencias (RN-04.12, RN-06.12, CA-04.7). */
