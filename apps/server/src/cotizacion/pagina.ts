@@ -165,7 +165,7 @@ export function renderPagina(v: VistaCotizacion, ruta: string): string {
       '<section class="caja"><h2>Contacto</h2>' +
       `<p><a href="tel:${esc(telefono.replace(/[^\d+]/g, ""))}">${esc(telefono)}</a></p>` +
       `<p><a href="mailto:${esc(correo)}">${esc(correo)}</a></p></section>` +
-      // La ruta /pdf la sirve T-4.2 (RN-05.12).
+      // RN-05.12
       `<nav class="acciones" aria-label="Acciones"><a class="btn btn--primario" href="${esc(ruta)}/pdf">Descargar PDF</a>` +
       '<button class="btn" type="button" id="btn-compartir">Compartir</button>' +
       '<button class="btn" type="button" id="btn-imprimir">Imprimir</button></nav>' +
