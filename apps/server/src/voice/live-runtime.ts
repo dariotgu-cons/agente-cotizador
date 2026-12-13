@@ -2,7 +2,7 @@
 import { mensajes, createDb } from "@paula/db";
 import {
   buildSystemPrompt, cargarConfig, cargarReglas, createCatalogoRepo, createCotizacionRepo, crearConversacion,
-  ejecutarTool, functionDeclarations, leerCorreoValido, ttlCache, verCotizacion, type ToolDeps,
+  ejecutarTool, functionDeclarations, imagenProducto, leerCorreoValido, ttlCache, verCotizacion, type ToolDeps,
 } from "@paula/agent";
 import { DEFAULT_ADMIN_SETTINGS, type AdminSettings } from "../admin/settings.js";
 import type { Config } from "../config.js";
@@ -66,7 +66,9 @@ function buildBridgeFactory(
 ): BridgeFactory {
   const reglasCache = ttlCache(TTL_REGLAS_MS, () => cargarReglas(db));
   const imagenesCache = ttlCache(TTL_IMAGENES_MS, async () =>
-    new Map((await createCatalogoRepo(db).listarActivos()).map((p) => [p.sku, p.imagen_url])),
+    new Map(
+      (await createCatalogoRepo(db).listarActivos()).map((p) => [p.sku, imagenProducto(p.imagen_url, p.categoria)]),
+    ),
   );
   // Misma voz que la conversación: si no, la frase de espera suena a otra persona (RN-03.23).
   const fraseEspera = createFraseEspera(async (handle, cb) => {

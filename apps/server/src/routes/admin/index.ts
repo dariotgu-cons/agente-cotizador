@@ -6,7 +6,7 @@ import { AdminSessions } from "../../admin/session.js";
 import { DEFAULT_ADMIN_SETTINGS, type AdminSettings } from "../../admin/settings.js";
 import { authRoutes } from "./auth.js";
 import { cotizacionesRoutes } from "./cotizaciones.js";
-import { imagenesRoutes } from "./imagenes.js";
+import { imagenesRoutes, type ImagenesDeps } from "./imagenes.js";
 import { productosRoutes } from "./productos.js";
 
 declare module "fastify" {
@@ -20,6 +20,8 @@ declare module "fastify" {
 export interface AdminContext {
   db?: Db;
   config?: Config;
+  /** Sustituye la base y Storage en las pruebas. */
+  imagenes?: ImagenesDeps;
   /** Por defecto se crea sobre `db`; inyectable en pruebas. */
   productos?: ProductosAdminRepo;
 }
@@ -35,7 +37,12 @@ export function adminRoutes(opts: AdminOptions) {
   return async (app: FastifyInstance): Promise<void> => {
     const sessions = new AdminSessions(opts.sessionSecret, opts.now);
     const getSettings = opts.getSettings ?? (() => DEFAULT_ADMIN_SETTINGS);
-    const context: AdminContext = { db: opts.db, config: opts.config, productos: opts.productos };
+    const context: AdminContext = {
+      db: opts.db,
+      config: opts.config,
+      imagenes: opts.imagenes,
+      productos: opts.productos,
+    };
 
     app.addHook("onRequest", async (req, reply) => {
       if (req.routeOptions.config.public) return;

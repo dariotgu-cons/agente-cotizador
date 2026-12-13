@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" role="img" aria-label="Acero y varilla">
+  <rect width="400" height="400" fill="#e8ebee"/>
+  <g fill="#4a5563"><g stroke="#4a5563" stroke-width="18" stroke-linecap="round"><path d="M110 250 260 100M150 265 300 115M90 205 215 80"/></g></g>
+  <text x="200" y="345" text-anchor="middle" font-family="system-ui, sans-serif" font-size="30" fill="#374151">Acero y varilla</text>
+</svg>

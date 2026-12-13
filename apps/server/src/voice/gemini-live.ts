@@ -1,6 +1,7 @@
 // Puente Gemini Live (T-2.2, T-2.10): SPEC-03 RN-03.5, RN-03.8, RN-03.12, RN-03.18 a RN-03.21, RN-03.23, RN-03.24; SPEC-04 RN-04.15.
 // El navegador nunca habla con Gemini (regla dura 4): este módulo vive en el servidor.
 import { EndSensitivity, GoogleGenAI, Modality, StartSensitivity, type LiveConnectConfig, type FunctionDeclaration } from "@google/genai";
+import { sinImagenes } from "@paula/agent";
 import type { AudioDump } from "./audio-dump.js";
 import type { FraseEspera } from "./frase-espera.js";
 import { createMetricsTracker, type VoiceMetricsRecord } from "./metrics.js";
@@ -447,7 +448,7 @@ export function createGeminiLiveBridgeFactory(opts: BridgeOptions): BridgeFactor
           }
           // Los eventos al navegador (p. ej. releer la cotización) no bloquean la respuesta a Gemini.
           eventos.push(emitirEventos(name, salida));
-          responses.push({ id: fc.id, name, response: { output: salida } as Record<string, unknown> });
+          responses.push({ id: fc.id, name, response: { output: sinImagenes(salida) } as Record<string, unknown> });
         }
         link?.sendToolResponse(responses);
         if (finalizada) despedir(MOTIVO_FINALIZADA); // RN-03.6
