@@ -1,0 +1,2 @@
+sku,nombre,descripcion,categoria,unidad,precio_base,cantidad_minima,multiplo,permite_decimal,sinonimos,existencia,existencia_minima,imagen_url,marca
+EJ-001,Producto de ejemplo,Descripción breve,Ejemplos,unidad,100.00,1,1,false,ejemplo|producto,10,2,imagenes/logo.svg,Marca X
