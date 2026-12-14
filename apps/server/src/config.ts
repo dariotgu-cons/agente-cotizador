@@ -10,6 +10,7 @@ const schema = z.object({
   ADMIN_PASSWORD_HASH: z.string().min(1),
   SESSION_SECRET: z.string().min(1),
   PUBLIC_BASE_URL: z.string().min(1),
+  VERTICAL: z.string().min(1).default("construccion"),
   PORT: z.coerce.number().int().positive().default(3000),
 });
 

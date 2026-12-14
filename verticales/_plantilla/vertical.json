@@ -1,0 +1,22 @@
+{
+  "id": "_plantilla",
+  "extiende": null,
+  "tasa_conversion": null,
+  "marca": { "nombre_empresa": "Empresa Ejemplo", "logo": "imagenes/logo.svg", "color_primario": "#1F5FAD" },
+  "agente": { "nombre": "Ana", "voz": "Kore" },
+  "region": {
+    "pais": "MX", "moneda": "MXN", "zona_horaria": "America/Mexico_City",
+    "impuesto": { "nombre": "IVA", "pct": "0.16" },
+    "contacto_telefono": "+52 55 0000 0000", "contacto_correo": "ventas.ejemplo@yopmail.com"
+  },
+  "catalogo": {
+    "formato_sku": "^[A-Z0-9-]{2,20}$",
+    "unidades": ["unidad", "caja"],
+    "atributos": [
+      { "clave": "marca", "etiqueta": "Marca", "tipo": "texto", "buscable": true, "para_modelo": true }
+    ]
+  },
+  "modulos": { "codigos_alternos": false, "compatibilidad_vehicular": false, "plazo_entrega": false },
+  "parametros": { "vigencia_dias": "15", "max_lineas": "20" },
+  "textos": { "ejemplo_pedido": "dos cajas de producto de ejemplo" }
+}
