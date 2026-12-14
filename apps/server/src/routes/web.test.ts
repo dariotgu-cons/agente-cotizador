@@ -64,3 +64,31 @@ describe("web compilada servida por el servidor", () => {
     expect((await get("/../package.json")).statusCode).toBe(404);
   });
 });
+
+describe("marca inyectada (RN-08.12, CA-08.7)", () => {
+  it("index.html y admin.html muestran otra empresa y otro agente", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "marca-web-"));
+    writeFileSync(join(dir, "index.html"), "<head><!--marca--></head><h1>{{agente}} {{empresa}}</h1>");
+    writeFileSync(join(dir, "admin.html"), "<head><!--marca--></head><h1>{{empresa}}</h1>");
+    const otra = buildApp({
+      webRoot: dir,
+      getMarca: async () => ({ nombre_empresa: "Compucenter <MX>", agente_nombre: "Sofía", color_primario: "#112233", logo_url: null }),
+    });
+    for (const [url, esperado] of [["/", "Sofía Compucenter &lt;MX&gt;"], ["/admin", "Compucenter &lt;MX&gt;"]] as const) {
+      const res = await otra.inject({ method: "GET", url });
+      expect(res.statusCode).toBe(200);
+      expect(res.body).toContain(esperado);
+      expect(res.body).toContain("--brand:#112233");
+      expect(res.body).not.toMatch(/Paula|Horizonte|\{\{/);
+    }
+    const lleno = await otra.inject({ method: "POST", url: "/session" });
+    expect(lleno.statusCode).toBeLessThan(500);
+    await otra.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("sin configuración usa los valores por defecto", async () => {
+    const res = await get("/");
+    expect(res.body).toContain("pagina de Paula");
+  });
+});

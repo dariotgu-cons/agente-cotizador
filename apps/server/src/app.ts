@@ -3,6 +3,7 @@ import { adminRoutes, type AdminOptions } from "./routes/admin/index.js";
 import { cotizacionPublicaRoutes, type PublicaOptions } from "./routes/cotizacion-publica.js";
 import { healthRoutes } from "./routes/health.js";
 import { sessionRoutes } from "./routes/session.js";
+import type { Marca } from "./marca.js";
 import { webRoutes } from "./routes/web.js";
 import { wsRoutes } from "./voice/ws-handler.js";
 import { SessionStore, type SessionLimits } from "./voice/sessions.js";
@@ -19,6 +20,8 @@ export function buildApp(
     publica?: PublicaOptions;
     /** Carpeta de la web compilada. Sin ella (desarrollo) la web la sirve Vite. */
     webRoot?: string;
+    /** Marca de la instancia para inyectar en el HTML (RN-08.12). */
+    getMarca?: () => Promise<Marca>;
   } = {},
 ) {
   // Detrás de Railway o del túnel, la IP real del cliente viene en X-Forwarded-For (RN-03.13 cuenta por IP).
@@ -27,9 +30,9 @@ export function buildApp(
   app.register(healthRoutes);
   if (opts.admin) app.register(adminRoutes(opts.admin), { prefix: "/api/admin" });
   if (opts.publica) app.register(cotizacionPublicaRoutes(opts.publica));
-  app.register(sessionRoutes(sessions));
+  app.register(sessionRoutes(sessions, opts.getMarca));
   app.register(wsRoutes(sessions, opts.createBridge));
-  if (opts.webRoot) app.register(webRoutes(opts.webRoot));
+  if (opts.webRoot) app.register(webRoutes(opts.webRoot, opts.getMarca));
   else {
     app.get("/", async (_req, reply) => {
       return reply

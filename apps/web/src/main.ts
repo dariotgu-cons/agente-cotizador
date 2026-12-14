@@ -1,5 +1,6 @@
 import { MicDeniedError } from "./audio/capture.js";
 import { VoiceClient, type ServerEvent } from "./ws.js";
+import { AGENTE } from "./marca.js";
 import {
   type CotizacionVista,
   type UiState,
@@ -288,7 +289,7 @@ async function iniciar(): Promise<void> {
   } catch (err) {
     if (client !== c) return;
     client = null; // el cierre del socket suelta audio y micrófono, tras el tono de error (RN-03.22)
-    setEstado("inicio", err instanceof Error ? err.message : "No se pudo conectar con Paula.");
+    setEstado("inicio", err instanceof Error ? err.message : `No se pudo conectar con ${AGENTE}.`);
     return;
   }
   if (client !== c) return;
