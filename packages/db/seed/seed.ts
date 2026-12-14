@@ -1,14 +1,29 @@
 import { eq, sql } from "drizzle-orm";
 import { createDb } from "../src/client.js";
-import { productos, reglasPrecio } from "../src/schema.js";
+import { configuracion, productos, reglasPrecio } from "../src/schema.js";
+import { cargarVertical } from "@paula/vertical";
 import { seedConfiguracion } from "./configuracion.js";
-import { loadCatalogo, TRAMOS, CONFIG } from "./data.js";
+import { configDePaquete, productosDePaquete, tramosDePaquete, verificarVertical, verticalId } from "./data.js";
 
 const url = process.env.DATABASE_URL;
 if (!url) throw new Error("DATABASE_URL no definida");
 const { db, sql: pg } = createDb(url);
 
-const catalogo = loadCatalogo();
+const id = verticalId();
+const paquete = cargarVertical(id); // RN-08.1: si es inválido, se detiene con archivo/fila/campo
+const catalogo = productosDePaquete(paquete);
+const TRAMOS = tramosDePaquete(paquete);
+const CONFIG = configDePaquete(paquete);
+
+// RN-08.7: antes de escribir nada, la base no puede tener otro paquete.
+const [previo] = await db.select({ valor: configuracion.valor }).from(configuracion).where(eq(configuracion.clave, "vertical"));
+try {
+  verificarVertical(previo?.valor, id);
+} catch (e) {
+  console.error((e as Error).message);
+  await pg.end();
+  process.exit(1);
+}
 
 // Idempotente: upsert por sku / (producto, tipo, cantidad_min); configuracion solo agrega claves nuevas.
 for (const p of catalogo) {

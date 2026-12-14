@@ -1,7 +1,11 @@
 import { describe, it, expect } from "vitest";
-import { loadCatalogo, TRAMOS, CONFIG, estadoInventario } from "../seed/data.js";
+import { cargarVertical, validarPaquete } from "@paula/vertical";
+import { configDePaquete, estadoInventario, productosDePaquete, tramosDePaquete, verificarVertical } from "../seed/data.js";
 
-const cat = loadCatalogo();
+const paquete = cargarVertical("construccion");
+const cat = productosDePaquete(paquete);
+const TRAMOS = tramosDePaquete(paquete);
+const CONFIG = configDePaquete(paquete);
 
 describe("seed T-1.2", () => {
   it("CA-01.8: 30 productos, 5 categorías, SKU únicos, todos con imagen", () => {
@@ -45,5 +49,26 @@ describe("seed T-1.2", () => {
     expect(CONFIG).not.toHaveProperty("modo_microfono_defecto"); // DEC-43
     expect(CONFIG.umbral_voz).toBe("500");
     expect(CONFIG.espera_tool_ms).toBe("1500");
+  });
+});
+
+describe("paquete de construcción T-6.2", () => {
+  it("CA-08.1: verticales/construccion valida sin errores", () => {
+    expect(validarPaquete("construccion").errores).toEqual([]);
+  });
+
+  it("CA-08.3: el seed desde el paquete conserva 30 productos, 6 tramos de 3 productos y la configuración", () => {
+    expect(cat).toHaveLength(30);
+    expect(Object.values(TRAMOS).flat()).toHaveLength(6);
+    expect(CONFIG).toMatchObject({
+      vertical: "construccion", nombre_empresa: "Materiales Horizonte", moneda: "USD", iva_pct: "0.13",
+      voz_paula: "Kore", zona_horaria: "America/El_Salvador", unidades_permitidas: "unidad,saco,metro,m²,m³,galón,caja",
+    });
+  });
+
+  it("RN-08.7 / CA-08.4: otro vertical sobre una base sembrada falla; el mismo o ninguno pasa", () => {
+    expect(() => verificarVertical("construccion", "ferreteria")).toThrow(/construccion/);
+    expect(() => verificarVertical("construccion", "construccion")).not.toThrow();
+    expect(() => verificarVertical(undefined, "ferreteria")).not.toThrow();
   });
 });

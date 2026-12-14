@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "drizzle-orm": "^0.45.4",
+    "@paula/vertical": "workspace:*",
     "zod": "^4.6.7",
     "postgres": "^4.3.0"
   },
