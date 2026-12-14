@@ -41,6 +41,8 @@ try {
     },
     hoy,
     maxResultados: Number(cfg.max_resultados_busqueda ?? 5),
+    atributos: vertical.config.catalogo.atributos,
+    codigosAlternos: vertical.config.modulos.codigos_alternos,
     solicitarCorreo: () =>
       leerCorreoValido(
         () => rl.question("[campo de correo en pantalla] Escribe tu correo (vacío para omitir): "),

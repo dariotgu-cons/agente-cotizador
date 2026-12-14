@@ -19,6 +19,10 @@ export interface ProductoAdmin {
   imagen_url: string | null;
   existencia: string;
   existencia_minima: string;
+  /** Ficha técnica (SPEC-08 RN-08.14). */
+  atributos: Record<string, string | number | boolean>;
+  /** Números de parte (SPEC-08 RN-08.17). */
+  codigos: string[];
 }
 
 export type ProductoNuevo = Omit<ProductoAdmin, "imagen_url">;
@@ -76,6 +80,8 @@ const toProducto = (r: typeof productos.$inferSelect): ProductoAdmin => ({
   multiplo: r.multiplo,
   permite_decimal: r.permiteDecimal,
   sinonimos: r.sinonimos,
+  atributos: r.atributos,
+  codigos: r.codigos,
   activo: r.activo,
   imagen_url: r.imagenUrl,
   existencia: r.existencia,
@@ -93,6 +99,8 @@ const toColumnas = (p: ProductoCambios) => ({
   multiplo: p.multiplo,
   permiteDecimal: p.permite_decimal,
   sinonimos: p.sinonimos,
+  atributos: p.atributos,
+  codigos: p.codigos,
   activo: p.activo,
   existenciaMinima: p.existencia_minima,
 });

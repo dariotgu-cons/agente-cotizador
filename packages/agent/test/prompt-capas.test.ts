@@ -37,3 +37,11 @@ describe("trato de tú profesional (RN-08.11, DEC-61, CA-08.6)", () => {
     for (const t of ["de tú", "Nunca uses \"usted\"", "voseo", "lenguaje informal", "coloquiales"]) expect(p).toContain(t);
   });
 });
+
+describe("módulo codigos_alternos (RN-08.18)", () => {
+  it("con el módulo activo pide escribir el número de parte; sin él no", () => {
+    const con = buildSystemPrompt({ ...base, nombre_empresa: "X", modulos: { codigos_alternos: true } });
+    expect(con).toContain("Prefiero escribir");
+    expect(buildSystemPrompt({ ...base, nombre_empresa: "X" })).not.toContain("Prefiero escribir");
+  });
+});

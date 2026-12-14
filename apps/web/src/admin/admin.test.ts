@@ -246,3 +246,25 @@ describe("RN-07.16, CA-07.12 responsivo desde 360 px", () => {
     expect(css).toMatch(/@media \(max-width: 799px\)[\s\S]*content: attr\(data-label\)/);
   });
 });
+
+describe("atributos y códigos en el formulario (RN-08.16, RN-08.17)", () => {
+  const base = { sku: "CEM-009", nombre: "Cal", descripcion: "", categoria: "C", unidad: "saco", precio_base: "1", cantidad_minima: "1", multiplo: "1", existencia: "1", existencia_minima: "1", sinonimos: "", permite_decimal: false, activo: true };
+  it("sin módulo ni atributos no agrega campos", () => {
+    const d = datosProducto(base, false);
+    expect(d).not.toHaveProperty("codigos");
+    expect(d).not.toHaveProperty("atributos");
+  });
+  it("arma codigos y atributos según su tipo", () => {
+    const extras = {
+      codigos: true,
+      atributos: [
+        { clave: "marca", etiqueta: "Marca", tipo: "texto" as const },
+        { clave: "voltaje", etiqueta: "Voltaje", tipo: "numero" as const },
+        { clave: "importado", etiqueta: "Importado", tipo: "booleano" as const },
+      ],
+    };
+    const d = datosProducto({ ...base, codigos: "SKF-1\nOEM 2, X3", atributo_marca: "Bosch", atributo_voltaje: "110,5", atributo_importado: true }, false, extras);
+    expect(d.codigos).toEqual(["SKF-1", "OEM 2", "X3"]);
+    expect(d.atributos).toEqual({ marca: "Bosch", voltaje: "110.5", importado: true });
+  });
+});

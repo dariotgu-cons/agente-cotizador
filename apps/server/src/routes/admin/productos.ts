@@ -3,8 +3,9 @@
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { z } from "zod";
 import {
-  cargarConfig, estadoInventario, IMPUESTO_POR_DEFECTO, MONEDA_POR_DEFECTO, normalizar, ZONA_HORARIA_POR_DEFECTO,
+  cargarConfig, estadoInventario, normalizarCodigo, IMPUESTO_POR_DEFECTO, MONEDA_POR_DEFECTO, normalizar, ZONA_HORARIA_POR_DEFECTO,
 } from "@paula/agent";
+import type { AtributoDef } from "@paula/agent";
 import { createProductosAdminRepo, type ProductoAdmin, type Tramo } from "@paula/db";
 import { marcaDeConfig, type Marca } from "../../marca.js";
 import type { AdminContext } from "./index.js";
@@ -50,6 +51,44 @@ const sinonimos = z
   .max(50, "Máximo 50 sinónimos.")
   .transform((lista) => lista.filter((s, i) => s && lista.findIndex((o) => normalizar(o) === normalizar(s)) === i));
 
+/** RN-08.17: lista de texto sin vacíos ni repetidos. */
+const codigos = z
+  .array(z.string().trim().max(60, "Cada código admite máximo 60 caracteres."), { error: "Escribe una lista de códigos." })
+  .max(50, "Máximo 50 códigos.")
+  .transform((lista) => lista.filter((s, i) => s && lista.findIndex((o) => normalizarCodigo(o) === normalizarCodigo(s)) === i));
+
+/** Valores crudos; se validan contra los atributos declarados por el paquete (RN-08.16). */
+const atributosCrudos = z.record(z.string(), z.union([z.string(), z.number(), z.boolean()]), { error: "Envía los atributos como objeto." });
+
+type Atributos = Record<string, string | number | boolean>;
+
+/** Misma validación que el CSV del paquete (loader.ts): texto libre, número `-?\d+(\.\d+)?`, booleano. Vacío = sin valor. */
+export function validarAtributos(
+  defs: AtributoDef[],
+  crudos: Atributos,
+): { valor: Atributos } | { errores: Record<string, string> } {
+  const errores: Record<string, string> = {};
+  const valor: Atributos = {};
+  const claves = new Set(defs.map((d) => d.clave));
+  for (const k of Object.keys(crudos)) if (!claves.has(k)) errores[`atributos.${k}`] = "Este atributo no existe en el catálogo.";
+  for (const d of defs) {
+    const v = crudos[d.clave];
+    const campo = `atributos.${d.clave}`;
+    if (v === undefined || (typeof v === "string" && v.trim() === "")) continue;
+    if (d.tipo === "texto") {
+      if (typeof v !== "string") errores[campo] = "Escribe texto.";
+      else if (v.trim().length > 200) errores[campo] = "Máximo 200 caracteres.";
+      else valor[d.clave] = v.trim();
+    } else if (d.tipo === "numero") {
+      const s = String(v).trim();
+      if (typeof v === "boolean" || !/^-?\d+(\.\d+)?$/.test(s)) errores[campo] = "Escribe un número.";
+      else valor[d.clave] = Number(s);
+    } else if (typeof v !== "boolean") errores[campo] = "Debe ser sí o no.";
+    else valor[d.clave] = v;
+  }
+  return Object.keys(errores).length ? { errores } : { valor };
+}
+
 const campos = {
   nombre: texto(160),
   descripcion: z
@@ -65,6 +104,8 @@ const campos = {
   multiplo: positivo,
   permite_decimal: z.boolean({ error: "Debe ser sí o no." }),
   sinonimos,
+  codigos,
+  atributos: atributosCrudos,
   activo: z.boolean({ error: "Debe ser sí o no." }),
   existencia_minima: noNegativo,
 };
@@ -79,6 +120,8 @@ const altaSchema = z.strictObject({
   multiplo: campos.multiplo.default("1.00"),
   permite_decimal: campos.permite_decimal.default(false),
   sinonimos: campos.sinonimos.default([]),
+  codigos: campos.codigos.default([]),
+  atributos: campos.atributos.default({}),
   activo: campos.activo.default(true),
   existencia: noNegativo.default("0.00"),
   existencia_minima: campos.existencia_minima.default("10.00"),
@@ -222,7 +265,10 @@ export function productosRoutes(context: AdminContext) {
         .sort((a, b) => a.sku.localeCompare(b.sku));
       const categorias = [...new Set(todos.map((p) => p.categoria))].sort((a, b) => a.localeCompare(b, "es"));
       const { moneda, impuesto_nombre } = await regionConfig(context);
-      return { productos: lista, categorias, unidades, nombre_empresa, moneda, impuesto_nombre };
+      return {
+        productos: lista, categorias, unidades, nombre_empresa, moneda, impuesto_nombre,
+        atributos_def: context.atributos ?? [], codigos_alternos: context.codigosAlternos ?? false,
+      };
     });
 
     app.post("/productos", async (req, reply) => {
@@ -230,7 +276,9 @@ export function productosRoutes(context: AdminContext) {
       if (!body.success) return invalido(reply, erroresDe(body.error));
       const unidad = await unidadInvalida(body.data.unidad);
       if (unidad) return invalido(reply, { unidad });
-      const creado = await repo.crear(body.data);
+      const atr = validarAtributos(context.atributos ?? [], body.data.atributos);
+      if ("errores" in atr) return invalido(reply, atr.errores);
+      const creado = await repo.crear({ ...body.data, atributos: atr.valor });
       if (!creado) return invalido(reply, { sku: "Ya existe un producto con este SKU." });
       return reply.code(201).send({ producto: vista(creado), avisos: avisos(creado, (await marcaAdmin(context)).agente_nombre) });
     });
@@ -254,7 +302,13 @@ export function productosRoutes(context: AdminContext) {
       if (!body.success) return invalido(reply, erroresDe(body.error));
       const unidad = await unidadInvalida(body.data.unidad);
       if (unidad) return invalido(reply, { unidad });
-      const actualizado = await repo.actualizar(sku, body.data);
+      let cambios = body.data;
+      if (cambios.atributos) {
+        const atr = validarAtributos(context.atributos ?? [], cambios.atributos);
+        if ("errores" in atr) return invalido(reply, atr.errores);
+        cambios = { ...cambios, atributos: atr.valor };
+      }
+      const actualizado = await repo.actualizar(sku, cambios);
       if (!actualizado) return noEncontrado(reply);
       return { producto: vista(actualizado), avisos: avisos(actualizado, (await marcaAdmin(context)).agente_nombre) };
     });

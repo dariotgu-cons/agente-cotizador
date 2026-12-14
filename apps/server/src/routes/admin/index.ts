@@ -1,5 +1,6 @@
 // API del panel. Todo lo registrado aquí exige sesión, salvo las rutas con `config.public` (RN-07.4).
 import type { FastifyInstance } from "fastify";
+import type { AtributoDef } from "@paula/agent";
 import type { CotizacionesAdminRepo, Db, ProductosAdminRepo } from "@paula/db";
 import type { Config } from "../../config.js";
 import { AdminSessions } from "../../admin/session.js";
@@ -28,6 +29,9 @@ export interface AdminContext {
   cotizaciones?: CotizacionesAdminRepo;
   /** Fecha YYYY-MM-DD en la zona horaria de la instancia; inyectable en pruebas. */
   hoy?: () => string;
+  /** Atributos declarados por el paquete (RN-08.14) y módulo de códigos alternos (RN-08.17). */
+  atributos?: AtributoDef[];
+  codigosAlternos?: boolean;
 }
 
 export interface AdminOptions extends AdminContext {
@@ -48,6 +52,8 @@ export function adminRoutes(opts: AdminOptions) {
       productos: opts.productos,
       cotizaciones: opts.cotizaciones,
       hoy: opts.hoy,
+      atributos: opts.atributos,
+      codigosAlternos: opts.codigosAlternos,
     };
 
     app.addHook("onRequest", async (req, reply) => {

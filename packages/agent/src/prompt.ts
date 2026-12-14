@@ -20,7 +20,7 @@ export interface PromptConfig {
 
 const REGLAS_MODULO = {
   codigos_alternos:
-    "- Códigos alternos: el cliente puede pedir un producto por un código alterno; búscalo con buscar_productos tal como lo dice y no inventes equivalencias.",
+    "- Códigos alternos: el cliente puede pedir un producto por un código alterno; búscalo con buscar_productos tal como lo dice y no inventes equivalencias. Si el cliente dicta un número de parte y no hay coincidencia, pídele que lo escriba con 'Prefiero escribir' (RN-08.18).",
   compatibilidad_vehicular:
     "- Compatibilidad: no afirmes que un producto es compatible con un vehículo salvo que lo indique el resultado de buscar_productos.",
   plazo_entrega:

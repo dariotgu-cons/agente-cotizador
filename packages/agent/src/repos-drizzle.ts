@@ -37,6 +37,8 @@ export function createCatalogoRepo(db: Db): CatalogoRepo {
         imagen_url: p.imagenUrl,
         existencia: p.existencia,
         existencia_minima: p.existenciaMinima,
+        atributos: p.atributos,
+        codigos: p.codigos,
       }));
     },
   };

@@ -29,6 +29,10 @@ export const productos = pgTable("productos", {
   imagenUrl: text("imagen_url"),
   existencia: qty("existencia").notNull().default("0"),
   existenciaMinima: qty("existencia_minima").notNull().default("10"),
+  /** Ficha técnica declarada por el paquete (SPEC-08 RN-08.14). */
+  atributos: jsonb("atributos").$type<Record<string, string | number | boolean>>().notNull().default({}),
+  /** Números de parte, OEM y equivalencias (SPEC-08 RN-08.17). */
+  codigos: text("codigos").array().notNull().default([]),
   creadoEn: createdAt(),
   actualizadoEn: timestamp("actualizado_en", { withTimezone: true }).notNull().defaultNow(),
 });
