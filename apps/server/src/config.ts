@@ -11,6 +11,7 @@ const schema = z.object({
   SESSION_SECRET: z.string().min(1),
   PUBLIC_BASE_URL: z.string().min(1),
   VERTICAL: z.string().min(1).default("construccion"),
+  VOICE_PROVIDER: z.enum(["gemini"]).default("gemini"),
   PORT: z.coerce.number().int().positive().default(3000),
 });
 
