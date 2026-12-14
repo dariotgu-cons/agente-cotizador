@@ -23,8 +23,6 @@
     "max_alternativas_agotado": "2",
     "silencio_seg": "10",
     "duracion_max_min": "15",
-    "sesiones_por_ip_hora": "5",
-    "sesiones_simultaneas": "3",
     "umbral_voz": "500",
     "espera_tool_ms": "1500",
     "sesion_horas": "8",

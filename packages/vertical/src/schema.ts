@@ -45,6 +45,11 @@ export const verticalSchema = z.strictObject({
     compatibilidad_vehicular: z.boolean(),
     plazo_entrega: z.boolean(),
   }),
+  /** Límites de sesión de voz (SPEC-03). Opcionales: el seed usa 60 por IP/hora y 20 simultáneas si faltan. */
+  limites: z.strictObject({
+    sesiones_por_ip_hora: z.number().int().positive().optional(),
+    sesiones_simultaneas: z.number().int().positive().optional(),
+  }).optional(),
   parametros: z.record(z.string(), z.string()),
   textos: z.record(z.string(), z.string()),
 });
