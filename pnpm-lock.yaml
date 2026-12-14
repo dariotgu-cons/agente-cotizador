@@ -215,6 +215,9 @@ importers:
       '@paula/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@paula/vertical':
+        specifier: workspace:*
+        version: link:../../packages/vertical
       fastify:
         specifier: ^5.0.0
         version: 5.12.8
