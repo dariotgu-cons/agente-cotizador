@@ -45,7 +45,7 @@ export interface CotizacionDeps {
   reglas: () => Promise<ReglaPrecio[]>;
   config: {
     iva_pct: string;
-    /** ISO 4217 e impuesto de la instancia (SPEC-10); por defecto USD / IVA. */
+    /** ISO 4217 e impuesto de la instancia (SPEC-10); por defecto `MONEDA_POR_DEFECTO` / `IMPUESTO_POR_DEFECTO`. */
     moneda?: string;
     impuesto_nombre?: string;
     max_lineas: number;

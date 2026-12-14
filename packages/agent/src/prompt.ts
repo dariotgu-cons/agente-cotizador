@@ -6,9 +6,9 @@ export interface PromptConfig {
   max_lineas: number;
   max_alternativas_agotado: number;
   contacto_telefono?: string;
-  /** ISO 4217 de la instancia (SPEC-10 RN-10.8); por defecto USD. */
+  /** ISO 4217 de la instancia (SPEC-10 RN-10.8); por defecto `MONEDA_POR_DEFECTO`. */
   moneda?: string;
-  /** IVA, ISV, ITBIS… (RN-10.6); por defecto IVA. */
+  /** IVA, ISV, ITBIS… (RN-10.6); por defecto `IMPUESTO_POR_DEFECTO`. */
   impuesto_nombre?: string;
 }
 
