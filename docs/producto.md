@@ -20,6 +20,12 @@ En menos de 3 minutos, hablando, el cliente obtiene una cotización correcta (pr
 | F-05 | Página pública de la cotización (ver, imprimir, PDF) | SPEC-05 |
 | F-06 | Inventario: existencias por producto, consultadas por Paula al cotizar | SPEC-06 |
 | F-07 | Panel de administración: inventario, precios, alta y edición de productos, lista de cotizaciones | SPEC-07 |
+| F-08 | Paquetes de industria: marca, agente, catálogo y prompt de dominio por rubro, sin cambiar el núcleo | SPEC-08 |
+| F-09 | Importación de catálogo, API de inventario y exportación de cotizaciones para un cliente piloto | SPEC-09 |
+| F-10 | Moneda, impuesto y zona horaria configurables por instancia | SPEC-10 |
+
+## Escalamiento a otras industrias (DEC-51 a DEC-57)
+Construcción es el primer paquete. La misma base se despliega como una instancia por industria o cliente (equipo médico, repuestos automotrices, repuestos industriales, distribuidora B2B), cada una con su paquete en `verticales/<id>/`, su moneda y su marca. Lanzar una industria nueva = completar la plantilla del paquete, validarlo, crear Supabase + Railway, sembrar y ensayar.
 
 ## Fuera de alcance
 Video, cámara, análisis de imagen, WhatsApp u otros canales, pagos en línea, reservas o descuento automático de inventario al cotizar, inicio de sesión de clientes, varios usuarios o roles en el panel, varios idiomas.
@@ -32,7 +38,7 @@ Video, cámara, análisis de imagen, WhatsApp u otros canales, pagos en línea, 
 
 ## Restricciones
 - El modelo nunca calcula ni inventa precios (regla de oro).
-- Moneda USD, IVA 13%, zona horaria America/El_Salvador.
+- Paquete de construcción: moneda USD, IVA 13%, zona horaria America/El_Salvador. Otras instancias usan la moneda, el impuesto y la zona de su paquete (SPEC-10).
 - Costo operativo de la demo: menos de USD 10 al mes.
 - Diseño mobile-first: la página de Paula y la página de la cotización se diseñan primero para celular (desde 360 px) y se adaptan a computadora. El panel es responsivo (DEC-22).
 - Cada producto se muestra con su imagen en la página de Paula, la cotización y el panel (DEC-21). Esto no es análisis de imagen: solo se muestran fotos del catálogo.

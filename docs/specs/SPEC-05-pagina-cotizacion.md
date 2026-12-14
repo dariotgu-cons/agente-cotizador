@@ -15,8 +15,8 @@ Que el cliente abra, comparta, imprima o descargue en PDF la cotización que arm
 - **RN-05.4** Encabezado: logo y `nombre_empresa`, folio, fecha de emisión, vigente hasta y estado (`enviada`, `aceptada`, `vencida`).
 - **RN-05.5** Cliente: nombre, empresa si existe y correo enmascarado (ej. `d***@gmail.com`).
 - **RN-05.6** Cada línea: imagen miniatura, SKU, nombre, cantidad y unidad, precio unitario, descuento por volumen (% y monto), total de línea, y leyenda "Sujeto a disponibilidad" si aplica (RN-06.10).
-- **RN-05.7** Totales: subtotal neto, IVA 13% y total, en USD con 2 decimales.
-- **RN-05.8** Notas fijas al pie: "Precios en dólares (USD). Cotización válida hasta AAAA-MM-DD." y, si hay líneas marcadas, "Las cantidades sujetas a disponibilidad las confirma un asesor antes de facturar."
+- **RN-05.7** Totales: subtotal neto, impuesto con su nombre y porcentaje (IVA 13% en construcción) y total, en la moneda de la cotización con 2 decimales (SPEC-10 RN-10.4, RN-10.6, RN-10.9).
+- **RN-05.8** Notas fijas al pie: "Precios en dólares (USD). Cotización válida hasta AAAA-MM-DD." (la moneda es la de la cotización, SPEC-10 RN-10.10) y, si hay líneas marcadas, "Las cantidades sujetas a disponibilidad las confirma un asesor antes de facturar."
 - **RN-05.9** Bloque de contacto con teléfono y correo de la empresa (`contacto_telefono`, `contacto_correo`), con enlaces `tel:` y `mailto:`.
 - **RN-05.10** Nunca muestra existencias (RN-06.12) ni datos internos (IDs, transcripción).
 

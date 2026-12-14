@@ -8,7 +8,7 @@ Definir cómo el servidor calcula cada línea, los descuentos, el IVA y el total
 ## Reglas de negocio
 - **RN-02.1** El precio unitario de una línea es el `precio_base` vigente al momento de agregarla, y queda congelado en `cotizacion_items`.
 - **RN-02.2** Descuento por volumen: un producto puede tener tramos (`reglas_precio` tipo `volumen`). Se aplica solo el tramo con la mayor `cantidad_min` que sea menor o igual a la cantidad. Los tramos no se acumulan. Es el único descuento que existe (DEC-14).
-- **RN-02.3** Una regla solo aplica si está activa y la fecha de hoy (America/El_Salvador) cae entre `vigente_desde` y `vigente_hasta`. Fecha vacía = sin límite.
+- **RN-02.3** Una regla solo aplica si está activa y la fecha de hoy en la `zona_horaria` de la instancia (America/El_Salvador en construcción, SPEC-10 RN-10.7) cae entre `vigente_desde` y `vigente_hasta`. Fecha vacía = sin límite.
 - **RN-02.4** El IVA (`iva_pct`) se calcula sobre el subtotal neto (después de descuentos por volumen).
 - **RN-02.5** Redondeo a 2 decimales, mitad hacia arriba, en dos puntos: el descuento de cada línea y el IVA. El total no se redondea aparte: es la suma de montos ya redondeados.
 - **RN-02.6** Los precios del catálogo no incluyen IVA. Al decir un precio unitario, Paula agrega "más IVA". Al decir el total, dice "IVA incluido".
@@ -75,7 +75,7 @@ Subtotal neto 1103.25 · IVA 143.42 · **total 1246.67**
 - **CA-02.9** Dada una conversación en la que el cliente aún no pide ningún producto, entonces no existe ninguna fila en `cotizaciones`; dado que quita la única línea, entonces el borrador queda descartado.
 
 ## Fuera de alcance
-Descuento global por monto, precios por cliente, cupones, recargos, envío, otras monedas, exenciones de IVA.
+Descuento global por monto, precios por cliente (SPEC-08 P-08.1), cupones, recargos, envío, varias monedas en una misma instancia (cada instancia tiene una sola, SPEC-10, DEC-56), exenciones de IVA.
 
 ## Preguntas abiertas
 Ninguna.
