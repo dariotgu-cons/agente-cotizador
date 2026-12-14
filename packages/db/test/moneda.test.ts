@@ -43,3 +43,15 @@ describe("SPEC-10 seed", () => {
     expect(sql).toMatch(/"impuesto_nombre" text DEFAULT 'IVA' NOT NULL/);
   });
 });
+
+describe("T-7.1 construccion-mx", () => {
+  it("CA-10.2: la variante valida y siembra CEM-001 en 168.19 con MXN", async () => {
+    const { validarPaquete } = await import("@paula/vertical");
+    const { errores, paquete } = validarPaquete("construccion-mx");
+    expect(errores).toEqual([]);
+    expect(paquete!.config.region.moneda).toBe("MXN");
+    expect(paquete!.config.region.impuesto.pct).toBe("0.16");
+    const cem = productosDePaquete(paquete!).find((p) => p.sku === "CEM-001");
+    expect(cem!.precio_base).toBe("168.19");
+  });
+});
