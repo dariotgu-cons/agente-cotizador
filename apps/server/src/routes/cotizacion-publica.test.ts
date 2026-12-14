@@ -126,6 +126,12 @@ describe("vigencia (RN-05.11)", () => {
     expect(t).toContain("$430.02");
   });
 
+  it("DEC-50 una aceptada con vigente_hasta de ayer muestra vencida y el aviso", async () => {
+    const { html } = await pagina(ejemploA({ estado: "aceptada", vigente_hasta: "2026-12-12" }));
+    expect(html).toContain('class="estado estado--vencida">vencida<');
+    expect(texto(html)).toContain("Esta cotización venció el 2026-12-12; los precios pueden haber cambiado");
+  });
+
   it("el último día de vigencia sigue enviada", async () => {
     const { html } = await pagina(ejemploA({ vigente_hasta: HOY }));
     expect(html).toContain('class="estado estado--enviada">enviada<');

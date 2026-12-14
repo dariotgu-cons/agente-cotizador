@@ -14,7 +14,7 @@ Definir cómo el servidor calcula cada línea, los descuentos, el IVA y el total
 - **RN-02.6** Los precios del catálogo no incluyen IVA. Al decir un precio unitario, Paula agrega "más IVA". Al decir el total, dice "IVA incluido".
 - **RN-02.7** Cada cambio en la cotización (agregar, cambiar cantidad, quitar) recalcula todo desde cero con una función pura `calcularCotizacion(items, reglas, config, fecha)`.
 - **RN-02.8** Paula no negocia ni inventa descuentos. Si el cliente pide un descuento adicional, le ofrece pasar el caso a un asesor (`escalar_a_humano`).
-- **RN-02.9** La cotización emitida mantiene sus precios durante `vigencia_dias`, aunque el catálogo cambie después.
+- **RN-02.9** La cotización emitida mantiene sus precios durante `vigencia_dias`, aunque el catálogo cambie después. Pasado ese plazo la cotización queda `vencida`, también si estaba `aceptada` (DEC-50).
 - **RN-02.10** Nunca existe una cotización sin líneas. El borrador se crea solo cuando `agregar_item` agrega el primer producto válido; si el cliente quita todas las líneas, el borrador se descarta. `finalizar_cotizacion` rechaza una cotización sin líneas.
 
 ## Fórmulas
