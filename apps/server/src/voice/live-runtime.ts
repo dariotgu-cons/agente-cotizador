@@ -7,8 +7,9 @@ import {
 import { DEFAULT_ADMIN_SETTINGS, type AdminSettings } from "../admin/settings.js";
 import type { Config } from "../config.js";
 import { createAudioDump } from "./audio-dump.js";
-import { DEFAULT_VOICE_LIMITS, createGeminiConnector, createGeminiLiveBridgeFactory } from "./gemini-live.js";
+import { DEFAULT_VOICE_LIMITS, createGeminiLiveBridgeFactory } from "./gemini-live.js";
 import { createFraseEspera } from "./frase-espera.js";
+import { createVoiceProvider } from "./provider.js";
 import { fileMetricsSink } from "./metrics.js";
 import type { BridgeFactory } from "./protocol.js";
 import { DEFAULT_LIMITS, type SessionLimits } from "./sessions.js";
@@ -72,14 +73,15 @@ function buildBridgeFactory(
   );
   // Misma voz que la conversación: si no, la frase de espera suena a otra persona (RN-03.23).
   const fraseEspera = createFraseEspera(async (handle, cb) => {
-    const connector = createGeminiConnector({
+    const connector = createVoiceProvider({
+      provider: config.VOICE_PROVIDER,
       apiKey: config.GEMINI_API_KEY,
       model: config.GEMINI_LIVE_MODEL,
       systemPrompt: "Eres una locutora. Di exactamente la frase que te den, en español, sin agregar nada.",
       declarations: [],
       voz: vozPaula(await cargarConfigCache()),
     });
-    return connector(handle, cb);
+    return connector.connect(handle, cb);
   });
   return createGeminiLiveBridgeFactory({
     onMetrics: fileMetricsSink(),
@@ -97,7 +99,8 @@ function buildBridgeFactory(
     },
     connect: async (handle, cb) => {
       const cfg = await cargarConfigCache();
-      const connector = createGeminiConnector({
+      const connector = createVoiceProvider({
+        provider: config.VOICE_PROVIDER,
         apiKey: config.GEMINI_API_KEY,
         model: config.GEMINI_LIVE_MODEL,
         systemPrompt: buildSystemPrompt({
@@ -108,7 +111,7 @@ function buildBridgeFactory(
         declarations: functionDeclarations(),
         voz: vozPaula(cfg),
       });
-      return connector(handle, cb);
+      return connector.connect(handle, cb);
     },
     createDeps: async ({ solicitarCorreo }) => {
       const [cfg, conversacionId] = await Promise.all([cargarConfigCache(), crearConversacion(db)]);
