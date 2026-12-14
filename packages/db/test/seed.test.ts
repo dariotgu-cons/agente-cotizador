@@ -72,3 +72,18 @@ describe("paquete de construcción T-6.2", () => {
     expect(() => verificarVertical(undefined, "ferreteria")).not.toThrow();
   });
 });
+
+describe("sembrar() sobre base con otro vertical (CA-08.4)", () => {
+  it("falla sin ejecutar ninguna escritura", async () => {
+    const { drizzle } = await import("drizzle-orm/pg-proxy");
+    const { sembrar } = await import("../seed/sembrar.js");
+    const queries: string[] = [];
+    const db = drizzle(async (q) => {
+      queries.push(q);
+      return { rows: [["ferreteria"]] };
+    });
+    await expect(sembrar(db, paquete)).rejects.toThrow(/ferreteria/);
+    expect(queries).toHaveLength(1);
+    expect(queries[0]).toMatch(/^select/);
+  });
+});
