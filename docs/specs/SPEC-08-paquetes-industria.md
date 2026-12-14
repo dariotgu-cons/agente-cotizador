@@ -1,6 +1,6 @@
 # SPEC-08 Paquetes de industria
 
-Estado: BORRADOR
+Estado: APROBADA (2026-12-13)
 
 ## Objetivo
 Que lanzar Paula para una industria nueva (equipo médico, repuestos automotrices, repuestos industriales, distribuidora B2B…) sea crear una carpeta de configuración y desplegar una instancia, sin cambiar el código del núcleo (DEC-51, DEC-52).
@@ -90,14 +90,20 @@ verticales/<id>/
 - **RN-08.22** `productos.plazo_entrega_dias` (entero, opcional). Si un producto está agotado o la cantidad excede la existencia, la tool devuelve `plazo_entrega_dias` y Paula puede decir "se entrega en unos N días hábiles, sujeto a confirmación del asesor". No cambia precios ni la regla "sujeto a disponibilidad" (RN-06.6).
 
 ## Lo que cada industria suele activar (guía, no regla)
-| | Médico | Repuestos auto | Repuestos industriales | B2B comercial |
+| | Médico | Repuestos auto | Repuestos industriales | B2B comercial | Escáneres de alto volumen |
+| --- | --- | --- | --- | --- | --- |
+| Atributos | registro sanitario, marca, modelo | marca, OEM | marca, medidas, rosca, voltaje | marca, presentación | marca, tipo (ADF, cama plana, portátil, producción), páginas por minuto, ciclo diario, conectividad |
+| `codigos_alternos` | opcional | sí | sí | no | sí (modelo: AD370, AD8120…) |
+| `compatibilidad_vehicular` | no | sí | no | no | no |
+| `plazo_entrega` | sí | sí | sí | opcional | sí (equipo importado) |
+| Trato | usted | tú | usted | a elegir | usted |
+| Regla en `dominio.md` | no dar consejo clínico; escalar a especialista | — | escalar si piden cálculo de ingeniería | mínimo de pedido por voz | recomendar por volumen diario y tipo de documento; escalar si piden un proyecto de digitalización o software |
+
+## Clientes
+| Cliente | Rubro | Paquete | Región | Notas |
 | --- | --- | --- | --- | --- |
-| Atributos | registro sanitario, marca, modelo | marca, OEM | marca, medidas, rosca, voltaje | marca, presentación |
-| `codigos_alternos` | opcional | sí | sí | no |
-| `compatibilidad_vehicular` | no | sí | no | no |
-| `plazo_entrega` | sí | sí | sí | opcional |
-| Trato | usted | tú | usted | a elegir |
-| Regla en `dominio.md` | no dar consejo clínico; escalar a especialista | — | escalar si piden cálculo de ingeniería | mínimo de pedido por voz |
+| Materiales Horizonte (ficticio) | Materiales de construcción | `construccion` | El Salvador, USD, IVA 13 %, tú | Demo actual (DEC-10) |
+| Compucenter de México | Venta de escáneres de alto volumen para la digitalización de documentos físicos | `compucenter-mx` | México, MXN, IVA 16 %, America/Mexico_City, usted | Primer cliente (DEC-58). El SKU es el modelo del fabricante (ej. `AD370`, `AD8120`): `formato_sku` `^[A-Z0-9-]{2,20}$`. Catálogo base de prueba en `docs/datos/compucenter-catalogo-base.csv` (SPEC-09) |
 
 ## Casos borde
 - Paquete con un atributo en el CSV que no está declarado → error de validación con número de fila.
@@ -125,4 +131,4 @@ Multiempresa en una misma instancia, editar el paquete desde el panel, varios id
 
 ## Preguntas abiertas
 - P-08.1 Listas de precio por cliente (B2B, talleres vs público): requieren identificar al cliente sin inicio de sesión. Se decide cuando haya cliente piloto que lo necesite; tocaría SPEC-02.
-- P-08.2 ¿Qué industria es el cliente piloto? Define cuál paquete se construye en FASE-7 (DEC-57).
+- ~~P-08.2~~ Resuelta por DEC-58: el primer cliente es Compucenter de México (escáneres de alto volumen para digitalización de documentos físicos).

@@ -84,4 +84,4 @@ Subtotal neto 6564.53 · IVA 1050.32 · **total 7614.85** · en pantalla: `$7,61
 Conversión en vivo, varias monedas en una instancia, monedas sin decimales, impuestos distintos por producto o exenciones, retenciones.
 
 ## Preguntas abiertas
-- P-10.1 ¿El cliente de México espera ver también el precio con IVA por línea? Hoy la línea va sin impuesto (RN-02.6).
+Ninguna. P-10.1 resuelta por DEC-60: en todas las monedas y países, cada línea se presenta sin impuesto y el impuesto solo se suma en el total (RN-02.6 sin cambios).

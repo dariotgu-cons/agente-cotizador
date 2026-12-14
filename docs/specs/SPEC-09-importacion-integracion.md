@@ -8,7 +8,13 @@ Que un cliente piloto real cargue su catálogo completo sin teclearlo producto p
 ## Reglas de negocio
 **Importar catálogo desde el panel**
 - **RN-09.1** Nueva pantalla del panel "Importar catálogo". Acepta un archivo CSV en UTF-8 con las columnas de `catalogo.csv` del paquete (SPEC-08 RN-08.3). Máximo 5 000 filas y 2 MB. Excel se guarda como CSV antes de subirlo (P-09.1).
-- **RN-09.2** Subir el archivo no cambia nada: el servidor devuelve una vista previa con cuatro grupos: productos nuevos, productos con cambios (campo por campo, precio anterior y nuevo), filas sin cambios y filas con error (número de fila, campo y motivo). Con alguna fila con error, el botón "Aplicar" queda deshabilitado.
+- **RN-09.2** Subir el archivo no cambia nada: el servidor devuelve una vista previa con cuatro grupos: productos nuevos, productos con cambios (campo por campo, precio anterior y nuevo), filas sin cambios y filas con error. Con alguna fila con error, el botón "Aplicar" queda deshabilitado.
+- **RN-09.2a** Errores claros (DEC-59). Si hay filas con error, aparece de inmediato un aviso modal, encima de la vista previa: "Encontramos N errores en el archivo. Corrígelos y vuelve a subirlo." Debajo, una lista con un renglón por error con fila, SKU, campo, valor recibido y qué hacer para corregirlo, en lenguaje simple. Ejemplos:
+  - Fila 12 · AD370 · precio_base · "1,299.999" → "El precio tiene 3 decimales. Usa máximo 2, por ejemplo 1299.99, sin comas de miles."
+  - Fila 7 · AD215 · unidad · "pieza" → "La unidad 'pieza' no está permitida. Usa una de: unidad, caja."
+  - Fila 3 y fila 9 · AD345 · sku → "El SKU AD345 está repetido en las filas 3 y 9. Deja solo una."
+  El aviso tiene los botones "Descargar errores (CSV)" (mismas columnas) y "Entendido". Al cerrarlo, las filas con error quedan resaltadas en la vista previa con el mismo mensaje, y junto al botón "Aplicar" deshabilitado se lee "Corrige N errores para poder aplicar". En celular el aviso ocupa la pantalla completa y la lista se desplaza (DEC-22).
+- **RN-09.2b** Los errores de archivo completo (no es CSV, separador `;`, falta una columna obligatoria, más de 5 000 filas o 2 MB) se muestran en el mismo aviso, con el motivo y qué hacer, sin vista previa.
 - **RN-09.3** "Aplicar" guarda todo en una sola transacción: crea los nuevos y actualiza los existentes por SKU. Si algo falla, no se guarda nada.
 - **RN-09.4** Los productos que no vienen en el archivo no se borran. La opción "Desactivar los que no vienen en el archivo" (apagada por defecto) los marca `activo = false` y la vista previa los lista antes de aplicar.
 - **RN-09.5** Cada cambio de existencia por importación crea un movimiento en `movimientos_inventario` con `origen = panel` y motivo "Importación de catálogo" (RN-06.9). Un cambio de precio afecta solo a líneas nuevas (RN-02.1).
@@ -35,6 +41,12 @@ Que un cliente piloto real cargue su catálogo completo sin teclearlo producto p
 - **RN-09.12** El panel agrega "Exportar CSV" en la lista de cotizaciones, con los filtros activos: una fila por línea (folio, fecha, estado efectivo, cliente, empresa, correo, SKU, nombre, cantidad, unidad, precio unitario, descuento, neto de línea, subtotal, impuesto, total, moneda, sujeto a disponibilidad).
 - **RN-09.13** `GET /api/integracion/cotizaciones?desde=AAAA-MM-DD` con el mismo token devuelve las cotizaciones finalizadas desde esa fecha, en JSON, con el mismo contenido que el CSV. Nunca devuelve transcripciones ni existencias.
 
+## Catálogo base de prueba: Compucenter de México
+`docs/datos/compucenter-catalogo-base.csv` tiene 12 modelos tomados de la página pública de Compucenter (modelo, categoría, marca y si la marca está confirmada). Reglas para usarlo:
+- Es solo para pruebas y demos. Los precios y existencias que se agreguen son de prueba y se marcan como tales; no se presentan como precios reales de Compucenter.
+- La marca Avision está confirmada solo en AD120 y AD370; en los demás se valida con el cliente antes de mostrarla en una demo.
+- Sirve de base para el paquete `compucenter-mx` (SPEC-08, FASE-7) y para las pruebas de importación (CA-09.1c). Los sinónimos (ej. "escáner portátil", "escáner con cama plana", "escáner de producción") y atributos (páginas por minuto, ciclo diario) se completan con la ficha de cada modelo.
+
 ## Parámetros
 | Nombre | Valor por defecto | Dónde vive |
 | --- | --- | --- |
@@ -53,6 +65,9 @@ Que un cliente piloto real cargue su catálogo completo sin teclearlo producto p
 
 ## Criterios de aceptación
 - **CA-09.1** Dado un CSV con 3 productos nuevos, 2 cambios de precio y 1 fila con precio inválido, entonces la vista previa muestra los cuatro grupos y "Aplicar" está deshabilitado.
+- **CA-09.1a** Dado un CSV cuya fila 12 tiene `precio_base` "1,299.999", cuando se sube, entonces aparece el aviso modal con "Encontramos 1 error", el renglón dice fila 12, el SKU, el campo `precio_base`, el valor recibido y cómo corregirlo, y al cerrarlo la fila 12 queda resaltada y "Aplicar" muestra "Corrige 1 error para poder aplicar".
+- **CA-09.1b** Dado un archivo separado por `;`, entonces el aviso dice "Guarda el archivo como CSV separado por comas" y no se muestra vista previa.
+- **CA-09.1c** Dado el catálogo base de Compucenter (`docs/datos/compucenter-catalogo-base.csv`) con precios y existencias de prueba, cuando se importa en una instancia `compucenter-mx` vacía, entonces se crean los 12 modelos sin errores.
 - **CA-09.2** Dado el mismo CSV corregido, cuando se aplica, entonces se crean 3, se actualizan 2 y las cotizaciones en borrador conservan sus precios.
 - **CA-09.3** Dado un error de base a mitad de "Aplicar", entonces no queda ningún cambio guardado.
 - **CA-09.4** Dada una solicitud sin token o con token incorrecto, entonces la API responde 401 y no cambia nada.

@@ -1,0 +1,13 @@
+modelo,categoria,marca,marca_confirmada,nota
+AD120,Escáner de ADF y Cama plana,Avision,true,Confirmado en la ficha
+AD125,Escáner de Documentos,Avision,false,Probable; confirmar con el cliente
+AD215,Escáner portátil,Avision,false,Probable; confirmar con el cliente
+AD215L,Escáner portátil,Avision,false,Probable; confirmar con el cliente
+AD250F,Escáner de ADF y Cama plana,Avision,false,Probable; confirmar con el cliente
+AD345,Escáner de Documentos,Avision,false,Probable; confirmar con el cliente
+AD345G,Escáner de Documentos,Avision,false,Probable; confirmar con el cliente
+AD345GF,Escáner de ADF y Cama plana,Avision,false,Probable; confirmar con el cliente
+AD360GF,Escáner de ADF y Cama plana,Avision,false,Probable; confirmar con el cliente
+AD370,Escáner de Documentos,Avision,true,La descripción lo menciona
+AD370WN,Escáner de Documentos,Avision,false,Probable; confirmar con el cliente
+AD8120,Escáner de producción,Avision,false,Probable; confirmar con el cliente
