@@ -22,6 +22,7 @@ const rutasPanel: Plugin = {
 /** En desarrollo no hay servidor que inyecte la marca (RN-08.12): se usan los valores por defecto de la demo. */
 const marcaDev: Plugin = {
   name: "marca-dev",
+  apply: "serve",
   transformIndexHtml: (html) =>
     html.replace("<!--marca-->", "").replace(/\{\{empresa\}\}/g, "Materiales Horizonte").replace(/\{\{agente\}\}/g, "Paula"),
 };
