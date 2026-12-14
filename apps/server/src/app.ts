@@ -3,7 +3,7 @@ import { adminRoutes, type AdminOptions } from "./routes/admin/index.js";
 import { cotizacionPublicaRoutes, type PublicaOptions } from "./routes/cotizacion-publica.js";
 import { healthRoutes } from "./routes/health.js";
 import { sessionRoutes } from "./routes/session.js";
-import type { Marca } from "./marca.js";
+import { esc, MARCA_POR_DEFECTO, type Marca } from "./marca.js";
 import { webRoutes } from "./routes/web.js";
 import { wsRoutes } from "./voice/ws-handler.js";
 import { SessionStore, type SessionLimits } from "./voice/sessions.js";
@@ -35,12 +35,13 @@ export function buildApp(
   if (opts.webRoot) app.register(webRoutes(opts.webRoot, opts.getMarca));
   else {
     app.get("/", async (_req, reply) => {
+      const { agente_nombre } = await (opts.getMarca ?? (async () => MARCA_POR_DEFECTO))().catch(() => MARCA_POR_DEFECTO);
       return reply
         .type("text/html; charset=utf-8")
         .send(
           '<!doctype html><html lang="es"><head><meta charset="utf-8">' +
             '<meta name="viewport" content="width=device-width, initial-scale=1">' +
-            "<title>Paula</title></head><body><h1>Paula — en construcción</h1></body></html>",
+            `<title>${esc(agente_nombre)}</title></head><body><h1>${esc(agente_nombre)} — en construcción</h1></body></html>`,
         );
     });
   }

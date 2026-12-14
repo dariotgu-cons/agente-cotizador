@@ -8,6 +8,12 @@ import { inyectarMarca, MARCA_POR_DEFECTO, type Marca } from "../marca.js";
 /** `getMarca` lee la marca de `configuracion` (RN-08.12); sin ella se usan los valores por defecto. */
 export function webRoutes(root: string, getMarca: () => Promise<Marca> = async () => MARCA_POR_DEFECTO) {
   return async (app: FastifyInstance): Promise<void> => {
+    // las páginas con placeholders no se entregan crudas: se redirige a la ruta con la marca inyectada
+    app.addHook("onRequest", async (req, reply) => {
+      const ruta = req.url.split("?")[0];
+      if (ruta === "/index.html") return reply.redirect("/");
+      if (ruta === "/admin.html") return reply.redirect("/admin");
+    });
     await app.register(fastifyStatic, {
       root,
       // una ruta por archivo: un comodín `/*` se tragaría las rutas inexistentes de /api/admin (RN-07.4)

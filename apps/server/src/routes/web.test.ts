@@ -92,3 +92,22 @@ describe("marca inyectada (RN-08.12, CA-08.7)", () => {
     expect(res.body).toContain("pagina de Paula");
   });
 });
+
+describe("fallback y rutas directas (RN-08.12, CA-08.7)", () => {
+  it("sin build web, la página de respaldo usa el agente configurado", async () => {
+    const sin = buildApp({ getMarca: async () => ({ nombre_empresa: "X", agente_nombre: "Sofía", color_primario: null, logo_url: null }) });
+    const res = await sin.inject({ method: "GET", url: "/" });
+    expect(res.body).toContain("Sofía");
+    expect(res.body).not.toContain("Paula");
+    await sin.close();
+  });
+
+  it("/index.html y /admin.html redirigen a las rutas con marca", async () => {
+    const a = await get("/index.html?x=1");
+    expect(a.statusCode).toBe(302);
+    expect(a.headers.location).toBe("/");
+    const b = await get("/admin.html");
+    expect(b.statusCode).toBe(302);
+    expect(b.headers.location).toBe("/admin");
+  });
+});

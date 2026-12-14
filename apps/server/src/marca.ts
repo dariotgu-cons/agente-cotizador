@@ -27,7 +27,7 @@ export function marcaDeConfig(cfg: Record<string, string | undefined>): Marca {
   };
 }
 
-const esc = (s: string): string =>
+export const esc = (s: string): string =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 /** Sustituye `{{empresa}}`, `{{agente}}` y `<!--marca-->` (color y datos para el script de la web). */
