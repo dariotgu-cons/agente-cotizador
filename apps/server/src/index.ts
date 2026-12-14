@@ -2,8 +2,13 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createCotizacionPublicaRepo } from "@paula/db";
+<<<<<<< HEAD
 import { cargarVertical } from "@paula/vertical";
+=======
+import { cargarConfig } from "@paula/agent";
+>>>>>>> origin/main
 import { buildApp } from "./app.js";
+import { marcaDeConfig } from "./marca.js";
 import { ConfigError, loadConfig } from "./config.js";
 import { createProductionRuntime } from "./voice/live-runtime.js";
 
@@ -43,6 +48,7 @@ const runtime = createProductionRuntime(config);
 const app = buildApp({
   logger: true,
   webRoot,
+  getMarca: async () => marcaDeConfig(await cargarConfig(runtime.db)),
   createBridge: runtime.createBridge,
   getLimits: runtime.getSessionLimits,
   publica: { repo: createCotizacionPublicaRepo(runtime.db) },

@@ -5,7 +5,9 @@ import { z } from "zod";
  * Conexión: GET /ws?token=<token de POST /session>.
  * Cliente -> servidor: audio PCM 16 kHz mono 16-bit; servidor -> cliente: PCM 24 kHz mono 16-bit.
  */
-export const LIMIT_MESSAGE = "Paula está atendiendo a otros clientes, intenta en unos minutos";
+export const limitMessage = (agente: string): string => `${agente} está atendiendo a otros clientes, intenta en unos minutos`;
+/** Texto con el nombre por defecto de la demo; la ruta usa `limitMessage` con el agente configurado. */
+export const LIMIT_MESSAGE = limitMessage("Paula");
 
 export const clientMessageSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("audio"), data: z.string().min(1) }),

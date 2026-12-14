@@ -1,5 +1,6 @@
 // HTML de las cotizaciones del panel (SPEC-07 RN-07.12 a RN-07.14). Funciones puras; el texto externo pasa por `esc`.
 import { esc } from "../ui/render.js";
+import { AGENTE } from "../marca.js";
 import { cantidad, dinero, fecha, porcentaje, type Cotizacion, type CotizacionResumen } from "./model.js";
 
 const ESTADOS = { enviada: "Enviada", aceptada: "Aceptada", vencida: "Vencida" } as const;
@@ -59,7 +60,7 @@ export function vistaCotizacion(c: Cotizacion): string {
     .join("");
   const transcripcion = c.mensajes.length
     ? `<ul class="transcripcion">${c.mensajes
-        .map((m) => `<li><strong>${m.rol === "paula" ? "Paula" : "Cliente"}:</strong> ${esc(m.contenido)}</li>`)
+        .map((m) => `<li><strong>${m.rol === "paula" ? AGENTE : "Cliente"}:</strong> ${esc(m.contenido)}</li>`)
         .join("")}</ul>`
     : `<p class="vacio">Sin transcripción.</p>`;
   const aceptar =

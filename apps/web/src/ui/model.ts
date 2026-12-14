@@ -2,6 +2,7 @@
 
 import { formatearDinero } from "../../../../packages/agent/src/monedas.js";
 import { fijarRegion, porcentaje, region } from "../admin/model.js";
+import { AGENTE } from "../marca.js";
 
 export type UiState ="inicio" | "conectando" | "escuchando" | "hablando" | "error" | "fin";
 
@@ -130,15 +131,15 @@ export function esCorreoValido(correo: string): boolean {
 
 export const ESTADO_TEXTO: Record<UiState, string> = {
   inicio: "Listo para empezar",
-  conectando: "Conectando con Paula…",
+  conectando: `Conectando con ${AGENTE}…`,
   escuchando: "Te escucho",
-  hablando: "Paula está hablando",
+  hablando: `${AGENTE} está hablando`,
   error: "Se perdió la conexión",
   fin: "Conversación terminada",
 };
 
 export const TEXTO_SILENCIADO = "Micrófono apagado"; // RN-03.20
-export const TEXTO_SOLO_TEXTO = "Escríbele a Paula"; // RN-03.17, RN-03.24
+export const TEXTO_SOLO_TEXTO = `Escríbele a ${AGENTE}`; // RN-03.17, RN-03.24
 
 /** Texto y aspecto del botón de micrófono (RN-03.20, RN-03.17). */
 export function vistaMicrofono(sinMic: boolean, silenciado: boolean): { texto: string; apagado: boolean } {

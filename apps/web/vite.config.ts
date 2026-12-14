@@ -19,8 +19,15 @@ const rutasPanel: Plugin = {
   configurePreviewServer: (server) => void server.middlewares.use(reescribir),
 };
 
+/** En desarrollo no hay servidor que inyecte la marca (RN-08.12): se usan los valores por defecto de la demo. */
+const marcaDev: Plugin = {
+  name: "marca-dev",
+  transformIndexHtml: (html) =>
+    html.replace("<!--marca-->", "").replace(/\{\{empresa\}\}/g, "Materiales Horizonte").replace(/\{\{agente\}\}/g, "Paula"),
+};
+
 export default defineConfig({
-  plugins: [rutasPanel],
+  plugins: [rutasPanel, marcaDev],
   server: {
     host: true, // accesible desde la red local (celular)
     port: 5173,

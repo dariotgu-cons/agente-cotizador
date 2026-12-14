@@ -1,5 +1,6 @@
 import { startCapture, type Capture } from "./audio/capture.js";
 import { Player } from "./audio/player.js";
+import { AGENTE } from "./marca.js";
 import { TONE_TAIL_MS, Tones } from "./audio/tones.js";
 import { parseAudioVariant, setAudioSession, showVariantLabel } from "./audio/variant.js";
 
@@ -167,7 +168,7 @@ export class VoiceClient {
       const fail = () => {
         clearTimeout(timer);
         this.releaseMic();
-        reject(new Error("No se pudo conectar con Paula."));
+        reject(new Error(`No se pudo conectar con ${AGENTE}.`));
       };
       const timer = setTimeout(() => {
         socket.close();
