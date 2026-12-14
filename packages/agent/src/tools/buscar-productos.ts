@@ -22,6 +22,8 @@ export interface ProductoCatalogo {
   atributos?: Record<string, string | number | boolean>;
   /** Números de parte, OEM y equivalencias (RN-08.17). */
   codigos?: string[];
+  /** Días hábiles de entrega (RN-08.22); solo se usa con el módulo `plazo_entrega`. */
+  plazo_entrega_dias?: number | null;
 }
 
 /** Atributo declarado por el paquete de industria (RN-08.14). */

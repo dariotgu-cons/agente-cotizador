@@ -144,6 +144,7 @@ function buildBridgeFactory(
         maxResultados: Number(cfg.max_resultados_busqueda ?? 5),
         atributos: vertical.config.catalogo.atributos,
         codigosAlternos: vertical.config.modulos.codigos_alternos,
+        plazoEntrega: vertical.config.modulos.plazo_entrega,
         // El correo lo escribe el cliente en pantalla; el servidor valida (DEC-11).
         solicitarCorreo: (motivo) => leerCorreoValido(() => solicitarCorreo(motivo).then((c) => c ?? ""), () => undefined),
       };

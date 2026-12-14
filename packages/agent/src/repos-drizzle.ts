@@ -39,6 +39,7 @@ export function createCatalogoRepo(db: Db): CatalogoRepo {
         existencia_minima: p.existenciaMinima,
         atributos: p.atributos,
         codigos: p.codigos,
+        plazo_entrega_dias: p.plazoEntregaDias,
       }));
     },
   };

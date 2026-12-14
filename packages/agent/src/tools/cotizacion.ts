@@ -55,6 +55,8 @@ export interface CotizacionDeps {
   };
   /** YYYY-MM-DD en la zona horaria de la instancia (RN-10.7). */
   hoy: () => string;
+  /** Módulo `plazo_entrega` activo (RN-08.22). */
+  plazoEntrega?: boolean;
   /** Abre el campo de correo en pantalla; el servidor, no el modelo, emite el evento (RN-04.15). */
   solicitarCorreo?: (motivo: "cotizacion" | "escalamiento") => Promise<string | null>;
 }
@@ -168,8 +170,17 @@ async function calcular(deps: CotizacionDeps, lineas: LineaGuardada[]): Promise<
 }
 
 type Validacion =
-  | { ok: true; sujeto: boolean }
+  | { ok: true; sujeto: boolean; plazo?: number }
   | { ok: false; motivo: MotivoRechazo; extra?: Record<string, unknown> };
+
+/** RN-08.22: el plazo solo viaja con el módulo activo y si el producto lo tiene. */
+function plazoDe(deps: CotizacionDeps, p: ProductoCatalogo): number | undefined {
+  return deps.plazoEntrega && p.plazo_entrega_dias != null ? p.plazo_entrega_dias : undefined;
+}
+function plazoExtra(deps: CotizacionDeps, p: ProductoCatalogo): { plazo_entrega_dias?: number } {
+  const d = plazoDe(deps, p);
+  return d === undefined ? {} : { plazo_entrega_dias: d };
+}
 
 /** Validaciones de SPEC-04 y SPEC-06 sobre la cantidad final de la línea. */
 async function validarCantidad(
@@ -186,7 +197,7 @@ async function validarCantidad(
   const m = milesimas(p.multiplo);
   if (m > 0n && !(p.permite_decimal && m === 1000n) && c % m !== 0n) return { ok: false, motivo: "multiplo_invalido", extra: { multiplo: p.multiplo } };
   if (c <= milesimas(p.existencia)) return { ok: true, sujeto: false }; // RN-06.5
-  if (aceptar) return { ok: true, sujeto: true }; // RN-06.6 / RN-06.7
+  if (aceptar) return { ok: true, sujeto: true, plazo: plazoDe(deps, p) }; // RN-06.6 / RN-06.7
   const estado: EstadoInventario = estadoInventario(p.existencia, p.existencia_minima);
   let alternativas: Alternativa[] = [];
   if (estado === "agotado") {
@@ -198,7 +209,7 @@ async function validarCantidad(
       .map((a) => ({ sku: a.sku, nombre: a.nombre, unidad: a.unidad, precio_unitario: a.precio_base }));
   }
   // RN-06.12: solo estado, nunca la existencia.
-  return { ok: false, motivo: "excede_existencia", extra: { estado_inventario: estado, alternativas } };
+  return { ok: false, motivo: "excede_existencia", extra: { estado_inventario: estado, alternativas, ...plazoExtra(deps, p) } };
 }
 
 function urlPublica(deps: CotizacionDeps, token: string): string {
@@ -250,7 +261,7 @@ export async function agregarItem(deps: CotizacionDeps, raw: unknown) {
   else lineas.push(nueva);
   const calc = await calcular(deps, lineas); // calcular primero; persistir solo si no falla
   await deps.cotizaciones.guardarLineas(deps.conversacionId, lineas);
-  return { agregado: true as const, linea: calc.lineas.find((l) => l.sku === sku)!, totales: calc.totales };
+  return { agregado: true as const, linea: calc.lineas.find((l) => l.sku === sku)!, totales: calc.totales, ...(v.plazo !== undefined ? { plazo_entrega_dias: v.plazo } : {}) };
 }
 
 export async function actualizarItem(deps: CotizacionDeps, raw: unknown) {

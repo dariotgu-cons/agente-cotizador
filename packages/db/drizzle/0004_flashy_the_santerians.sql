@@ -1,0 +1,1 @@
+ALTER TABLE "productos" ADD COLUMN "plazo_entrega_dias" integer;
