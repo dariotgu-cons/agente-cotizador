@@ -1,7 +1,7 @@
 // Cableado de producción del puente: Gemini Live + tools reales + persistencia en `mensajes` (RN-03.19).
 import { mensajes, createDb } from "@paula/db";
 import {
-  buildSystemPrompt, cargarConfig, cargarReglas, createCatalogoRepo, createCotizacionRepo, crearConversacion,
+  buildSystemPrompt, fechaEnZona, cargarConfig, cargarReglas, createCatalogoRepo, createCotizacionRepo, crearConversacion,
   ejecutarTool, functionDeclarations, imagenProducto, leerCorreoValido, ttlCache, verCotizacion, type ToolDeps,
 } from "@paula/agent";
 import { DEFAULT_ADMIN_SETTINGS, type AdminSettings } from "../admin/settings.js";
@@ -14,8 +14,8 @@ import { fileMetricsSink } from "./metrics.js";
 import type { BridgeFactory } from "./protocol.js";
 import { DEFAULT_LIMITS, type SessionLimits } from "./sessions.js";
 
-/** YYYY-MM-DD en America/El_Salvador. */
-const hoy = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/El_Salvador" }).format(new Date());
+/** YYYY-MM-DD en la zona horaria de la instancia (RN-10.7). */
+const hoyDe = (cfg: Record<string, string>) => () => fechaEnZona(cfg.zona_horaria);
 
 // Cachés de TTL corto (la base está a ~140 ms por viaje). Nunca incluyen existencias (RN-06.4, RN-06.12).
 const TTL_CONFIG_MS = 10_000;
@@ -107,6 +107,8 @@ function buildBridgeFactory(
           nombre_empresa: cfg.nombre_empresa ?? "Materiales Horizonte",
           max_lineas: Number(cfg.max_lineas ?? 20),
           max_alternativas_agotado: Number(cfg.max_alternativas_agotado ?? 2),
+          moneda: cfg.moneda,
+          impuesto_nombre: cfg.impuesto_nombre,
         }),
         declarations: functionDeclarations(),
         voz: vozPaula(cfg),
@@ -116,14 +118,17 @@ function buildBridgeFactory(
     createDeps: async ({ solicitarCorreo }) => {
       const [cfg, conversacionId] = await Promise.all([cargarConfigCache(), crearConversacion(db)]);
       const iva_pct = cfg.iva_pct ?? "0.13";
+      const hoy = hoyDe(cfg);
       const deps: ToolDeps = {
         conversacionId,
         catalogo: createCatalogoRepo(db),
         productos: createCatalogoRepo(db),
-        cotizaciones: createCotizacionRepo(db, { iva_pct, hoy, reglas: reglasCache }),
+        cotizaciones: createCotizacionRepo(db, { iva_pct, moneda: cfg.moneda, impuesto_nombre: cfg.impuesto_nombre, hoy, reglas: reglasCache }),
         reglas: reglasCache,
         config: {
           iva_pct,
+          moneda: cfg.moneda,
+          impuesto_nombre: cfg.impuesto_nombre,
           max_lineas: Number(cfg.max_lineas ?? 20),
           max_alternativas_agotado: Number(cfg.max_alternativas_agotado ?? 2),
           vigencia_dias: Number(cfg.vigencia_dias ?? 15),
