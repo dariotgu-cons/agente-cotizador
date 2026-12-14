@@ -11,13 +11,6 @@ Demo de una agente de voz (Paula) que cotiza materiales de construcción para la
 ## Stack (DEC-03, no cambiar)
 TypeScript · Node 26 LTS · pnpm workspaces · Fastify + @fastify/websocket · Vite sin framework · Supabase Postgres + Storage · Drizzle ORM · Zod · Vitest · @google/genai (Gemini Live para voz, Gemini Flash solo para `pnpm chat`) · Railway.
 
-## Estructura
-- `apps/server` — API, WebSocket `/ws`, panel API `/api/admin/*`, página `/c/:token`, PDF
-- `apps/web` — página de Paula (`index.html`) y panel (`admin.html`)
-- `packages/agent` — prompt, tools, `pricing.ts`
-- `packages/db` — esquema Drizzle, migraciones, seed
-- `scripts/chat.ts` — probar a Paula por texto
-
 ## Comandos
 - `pnpm dev` — servidor + web en modo desarrollo
 - `pnpm test` / `pnpm test -- <archivo>` — pruebas (correr solo las afectadas mientras se trabaja)
@@ -45,9 +38,6 @@ TypeScript · Node 26 LTS · pnpm workspaces · Fastify + @fastify/websocket · 
 2. Implementa solo lo que pide la tarea; si descubres algo fuera de ella, anótalo en el PR, no lo hagas.
 3. Escribe primero las pruebas de los CA citados cuando sean automatizables.
 4. "Hecho" = CA de la tarea en verde, `pnpm typecheck` y `pnpm test` pasan, commit y PR con los IDs.
-
-## Variables de entorno (ver `.env.example`)
-`DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `GEMINI_API_KEY`, `GEMINI_LIVE_MODEL`, `GEMINI_TEXT_MODEL`, `ADMIN_PASSWORD_HASH`, `SESSION_SECRET`, `PUBLIC_BASE_URL`.
 
 ## Orquestación (Orca + agentes)
 - Fase completa: en una sesión con Opus, `/orquestar-fase FASE-X`. El orquestador planea, espera tu "ok" y reparte.
