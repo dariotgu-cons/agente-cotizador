@@ -12,6 +12,8 @@ import {
   type CotizacionResumen,
   type Filtros,
   type Movimiento,
+  type AtributoDef,
+  type Extras,
   type Producto,
   type Tramo,
 } from "./model.js";
@@ -34,7 +36,12 @@ interface Lista {
   categorias: string[];
   unidades: string[];
   nombre_empresa?: string;
+  atributos_def?: AtributoDef[];
+  codigos_alternos?: boolean;
 }
+
+/** Campos extra del paquete activo para el formulario de producto (RN-08.16, RN-08.17). */
+const extrasDe = (l: Lista): Extras => ({ atributos: l.atributos_def ?? [], codigos: l.codigos_alternos ?? false });
 interface Detalle {
   producto: Producto;
   tramos: Tramo[];
@@ -93,7 +100,7 @@ function mostrarErrores(form: HTMLElement, errores: Record<string, string>): voi
     const destino =
       campo === "tramos" && subcampo
         ? form.querySelectorAll(".tramo")[Number(indice)]?.querySelector(`[data-error="${subcampo}"]`)
-        : form.querySelector(`[data-error="${CSS.escape(campo)}"]`);
+        : form.querySelector(`[data-error="${CSS.escape(campo === "atributos" ? clave : campo)}"]`);
     if (destino) {
       destino.textContent = mensaje;
       primero ??= destino;
@@ -305,12 +312,14 @@ async function subirImagen(sku: string, archivo: File): Promise<Respuesta> {
 
 const archivoDe = (form: HTMLFormElement) => form.querySelector<HTMLInputElement>('input[type="file"]')?.files?.[0];
 
-function pintarNuevo({ unidades, categorias }: Lista): void {
+function pintarNuevo(lista: Lista): void {
+  const { unidades, categorias } = lista;
+  const extras = extrasDe(lista);
   vista.innerHTML =
-    `<a href="/admin" data-link>← Productos</a><h2>Nuevo producto</h2>` + formularioProducto(null, unidades, categorias);
+    `<a href="/admin" data-link>← Productos</a><h2>Nuevo producto</h2>` + formularioProducto(null, unidades, categorias, extras);
   const form = $<HTMLFormElement>("#form-producto");
   alEnviar(form, async () => {
-    const creado = await guardar<Guardado>(form, () => api("POST", "/productos", datosProducto(campos(form), true)));
+    const creado = await guardar<Guardado>(form, () => api("POST", "/productos", datosProducto(campos(form), true, extras)));
     if (!creado) return;
     const { sku } = creado.producto;
     const archivo = archivoDe(form);
@@ -324,7 +333,9 @@ function pintarNuevo({ unidades, categorias }: Lista): void {
   });
 }
 
-async function pintarProducto(sku: string, { unidades, categorias }: Lista, actual: number): Promise<void> {
+async function pintarProducto(sku: string, datosLista: Lista, actual: number): Promise<void> {
+  const { unidades, categorias } = datosLista;
+  const extras = extrasDe(datosLista);
   const res = await api<Detalle>("GET", `/productos/${encodeURIComponent(sku)}`);
   if (actual !== turno) return;
   if (!res.ok) return mostrarFallo(res.status === 404 ? { errores: { general: "El producto no existe." } } : res);
@@ -332,7 +343,7 @@ async function pintarProducto(sku: string, { unidades, categorias }: Lista, actu
 
   vista.innerHTML =
     `<a href="/admin" data-link>← Productos</a><h2>${esc(producto.sku)} · <span id="nombre">${esc(producto.nombre)}</span></h2>` +
-    formularioProducto(producto, unidades, categorias) +
+    formularioProducto(producto, unidades, categorias, extras) +
     `<div id="seccion-imagen">${seccionImagen(producto)}</div>` +
     seccionTramos(tramos) +
     `<section class="panel"><h3>Inventario</h3><div id="seccion-ajuste">${formularioAjuste(producto)}</div>` +
@@ -341,7 +352,7 @@ async function pintarProducto(sku: string, { unidades, categorias }: Lista, actu
   // Cada sección se repinta sola para no perder lo que se esté editando en las demás.
   const form = $<HTMLFormElement>("#form-producto");
   alEnviar(form, async () => {
-    const ok = await guardar<Guardado>(form, () => api("PATCH", `/productos/${sku}`, datosProducto(campos(form), false)));
+    const ok = await guardar<Guardado>(form, () => api("PATCH", `/productos/${sku}`, datosProducto(campos(form), false, extras)));
     if (!ok) return;
     $("#nombre").textContent = ok.producto.nombre;
     $('[data-aviso="sinonimos"]', form).textContent = ok.avisos?.sinonimos ?? "";

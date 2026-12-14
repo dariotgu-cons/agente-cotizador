@@ -30,6 +30,8 @@ export interface Producto {
   multiplo: string;
   permite_decimal: boolean;
   sinonimos: string[];
+  atributos?: Record<string, string | number | boolean>;
+  codigos?: string[];
   activo: boolean;
   imagen_url: string | null;
   existencia: string;
@@ -140,11 +142,30 @@ export const listaSinonimos = (texto: string): string[] =>
     .map((s) => s.trim())
     .filter(Boolean);
 
+/** Atributo declarado por el paquete (SPEC-08 RN-08.14). */
+export interface AtributoDef {
+  clave: string;
+  etiqueta: string;
+  tipo: "texto" | "numero" | "booleano";
+}
+
+/** Lo que el paquete activo agrega al formulario de producto (RN-08.16, RN-08.17). */
+export interface Extras {
+  atributos: AtributoDef[];
+  codigos: boolean;
+}
+
 export type CamposFormulario = Record<string, string | boolean>;
 
 const texto = (v: string | boolean | undefined) => (typeof v === "string" ? v : "");
 
-export function datosProducto(c: CamposFormulario, alta: boolean): Record<string, unknown> {
+/** Códigos uno por línea o separados por coma. */
+export const listaCodigos = (t: string): string[] => t.split(/\n|,/).map((s) => s.trim()).filter(Boolean);
+
+/** Campo del formulario para un atributo: `atributo_<clave>`. */
+export const campoAtributo = (clave: string) => `atributo_${clave}`;
+
+export function datosProducto(c: CamposFormulario, alta: boolean, extras?: Extras): Record<string, unknown> {
   return {
     ...(alta ? { sku: texto(c.sku).trim().toUpperCase(), existencia: numero(texto(c.existencia)) } : {}),
     nombre: texto(c.nombre),
@@ -158,6 +179,17 @@ export function datosProducto(c: CamposFormulario, alta: boolean): Record<string
     sinonimos: listaSinonimos(texto(c.sinonimos)),
     permite_decimal: c.permite_decimal === true,
     activo: c.activo === true,
+    ...(extras?.codigos ? { codigos: listaCodigos(texto(c.codigos)) } : {}),
+    ...(extras?.atributos.length
+      ? {
+          atributos: Object.fromEntries(
+            extras.atributos.map((a) => [
+              a.clave,
+              a.tipo === "booleano" ? c[campoAtributo(a.clave)] === true : a.tipo === "numero" ? numero(texto(c[campoAtributo(a.clave)])) : texto(c[campoAtributo(a.clave)]),
+            ]),
+          ),
+        }
+      : {}),
   };
 }
 

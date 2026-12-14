@@ -15,7 +15,7 @@ const HASH = await hashPassword(PASSWORD);
 const producto = (sku: string, extra: Partial<ProductoAdmin> = {}): ProductoAdmin => ({
   sku, nombre: "Cemento gris 42.5 kg", descripcion: null, categoria: "Cemento y concreto", unidad: "saco",
   precio_base: "9.75", cantidad_minima: "1.00", multiplo: "1.00", permite_decimal: false,
-  sinonimos: ["cemento"], activo: true, imagen_url: null, existencia: "35.00", existencia_minima: "10.00", ...extra,
+  sinonimos: ["cemento"], atributos: {}, codigos: [], activo: true, imagen_url: null, existencia: "35.00", existencia_minima: "10.00", ...extra,
 });
 
 class MemoriaRepo implements ProductosAdminRepo {
@@ -347,5 +347,42 @@ describe("ajustes de inventario (RN-07.10, RN-07.11, RN-06.9)", () => {
     }
     expect((await repo.obtener("CEM-001"))!.existencia).toBe("35.00");
     expect(await repo.historial("CEM-001")).toEqual([]);
+  });
+});
+
+describe("atributos y códigos en el panel (RN-08.16, RN-08.17)", () => {
+  const defs = [
+    { clave: "marca", etiqueta: "Marca", tipo: "texto" as const, buscable: true, para_modelo: true },
+    { clave: "voltaje", etiqueta: "Voltaje", tipo: "numero" as const, buscable: false, para_modelo: true },
+    { clave: "importado", etiqueta: "Importado", tipo: "booleano" as const, buscable: false, para_modelo: false },
+  ];
+  async function conAtributos() {
+    const repo = new MemoriaRepo([producto("CEM-001")]);
+    const app = buildApp({ admin: { passwordHash: HASH, sessionSecret: "secreto-de-prueba", productos: repo, atributos: defs, codigosAlternos: true } });
+    const login = await app.inject({ method: "POST", url: "/api/admin/login", payload: { password: PASSWORD } });
+    const headers = { cookie: String(login.headers["set-cookie"]).split(";")[0]! };
+    return { repo, app, headers };
+  }
+
+  it("la lista declara los atributos y el módulo para armar el formulario", async () => {
+    const { app, headers } = await conAtributos();
+    const body = (await app.inject({ method: "GET", url: "/api/admin/productos", headers })).json();
+    expect(body.atributos_def).toHaveLength(3);
+    expect(body.codigos_alternos).toBe(true);
+  });
+  it("guarda atributos válidos y códigos sin repetidos", async () => {
+    const { app, headers, repo } = await conAtributos();
+    const res = await app.inject({ method: "PATCH", url: "/api/admin/productos/CEM-001", headers,
+      payload: { atributos: { marca: " Bosch ", voltaje: "110", importado: true }, codigos: ["SKF-6203", "skf 6203", ""] } });
+    expect(res.statusCode).toBe(200);
+    expect(repo.productos.get("CEM-001")!.atributos).toEqual({ marca: "Bosch", voltaje: 110, importado: true });
+    expect(repo.productos.get("CEM-001")!.codigos).toEqual(["SKF-6203"]);
+  });
+  it("rechaza atributos con tipo inválido o no declarados, como el CSV", async () => {
+    const { app, headers } = await conAtributos();
+    const res = await app.inject({ method: "PATCH", url: "/api/admin/productos/CEM-001", headers,
+      payload: { atributos: { voltaje: "abc", importado: "si", color: "rojo" } } });
+    expect(res.statusCode).toBe(422);
+    expect(Object.keys(res.json().errores).sort()).toEqual(["atributos.color", "atributos.importado", "atributos.voltaje"]);
   });
 });

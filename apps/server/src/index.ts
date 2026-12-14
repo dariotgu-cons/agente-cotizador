@@ -26,8 +26,9 @@ try {
 }
 
 // RN-08.1: paquete de industria inválido detiene el arranque con un error claro
+let vertical;
 try {
-  cargarVertical(config.VERTICAL);
+  vertical = cargarVertical(config.VERTICAL);
 } catch (err) {
   console.error((err as Error).message);
   process.exit(1);
@@ -55,6 +56,8 @@ const app = buildApp({
     getSettings: runtime.getAdminSettings,
     db: runtime.db,
     config,
+    atributos: vertical.config.catalogo.atributos,
+    codigosAlternos: vertical.config.modulos.codigos_alternos,
   },
 });
 await app.listen({ port: config.PORT, host: "0.0.0.0" });

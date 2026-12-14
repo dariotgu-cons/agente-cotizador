@@ -1,7 +1,7 @@
 // HTML de las pantallas del panel (SPEC-07). Funciones puras: todo texto externo pasa por `esc`.
 import { esc } from "../ui/render.js";
 import { AGENTE } from "../marca.js";
-import { cantidad, dinero, region, type Filtros, type Movimiento, type Producto, type Tramo } from "./model.js";
+import { campoAtributo, cantidad, dinero, region, type AtributoDef, type Extras, type Filtros, type Movimiento, type Producto, type Tramo } from "./model.js";
 
 const error = (campo: string) => `<small class="error" data-error="${campo}" role="alert"></small>`;
 
@@ -71,12 +71,22 @@ export function formularioAjuste(p: Pick<Producto, "sku" | "existencia" | "unida
 </form>`;
 }
 
+function atributoCampo(a: AtributoDef, valor: string | number | boolean | undefined): string {
+  const name = campoAtributo(a.clave);
+  const err = `<small class="error" data-error="atributos.${esc(a.clave)}" role="alert"></small>`;
+  if (a.tipo === "booleano") {
+    return `<label class="casilla"><input type="checkbox" name="${name}"${valor === true ? " checked" : ""}> ${esc(a.etiqueta)}${err}</label>`;
+  }
+  const tipo = a.tipo === "numero" ? 'type="text" inputmode="decimal"' : 'type="text" maxlength="200"';
+  return `<label>${esc(a.etiqueta)}<input name="${name}" value="${esc(valor === undefined ? "" : String(valor))}" autocomplete="off" ${tipo}>${err}</label>`;
+}
+
 const AYUDA_SINONIMOS = () =>
   "Escribe cómo piden tus clientes este producto, uno por línea o separados por coma. Incluye nombres cortos y el vocabulario de tu región: " +
   `por ejemplo, para piedra triturada: grava, piedrín, ripio; para varilla: fierro. ${AGENTE} los usa al buscar.`;
 
 /** Alta (`p` null) o edición: la edición no muestra SKU ni existencia (RN-07.7, RN-06.3). */
-export function formularioProducto(p: Producto | null, unidades: string[], categorias: string[]): string {
+export function formularioProducto(p: Producto | null, unidades: string[], categorias: string[], extras?: Extras): string {
   const campo = (name: string, label: string, valor: string, extra = "", cls = "") =>
     `<label${cls && ` class="${cls}"`}>${label}<input name="${name}" value="${esc(valor)}" autocomplete="off" ${extra}>${error(name)}</label>`;
   const decimal = 'type="text" inputmode="decimal"';
@@ -97,6 +107,9 @@ ${campo("existencia_minima", "Existencia mínima (aviso de stock bajo)", p?.exis
 <label class="ancho">Descripción<textarea name="descripcion" rows="2" maxlength="1000">${esc(p?.descripcion ?? "")}</textarea>${error("descripcion")}</label>
 <label class="ancho">Sinónimos<textarea name="sinonimos" rows="4" aria-describedby="ayuda-sinonimos">${esc(p?.sinonimos.join("\n") ?? "")}</textarea>
 <span id="ayuda-sinonimos" class="ayuda">${AYUDA_SINONIMOS()}</span><small class="aviso-campo" data-aviso="sinonimos"></small>${error("sinonimos")}</label>
+${extras?.codigos ? `<label class="ancho">Códigos alternos<textarea name="codigos" rows="3" aria-describedby="ayuda-codigos">${esc(p?.codigos?.join("\n") ?? "")}</textarea>
+<span id="ayuda-codigos" class="ayuda">Números de parte, OEM y equivalencias, uno por línea o separados por coma.</span>${error("codigos")}</label>` : ""}
+${(extras?.atributos ?? []).map((a) => atributoCampo(a, p?.atributos?.[a.clave])).join("\n")}
 ${casilla("permite_decimal", "Permite cantidades con decimales", p?.permite_decimal ?? false)}
 ${casilla("activo", `Activo (${AGENTE} lo ofrece)`, p?.activo ?? true)}
 ${p ? "" : `<label class="ancho">Imagen (JPG, PNG o WebP)<input name="imagen" type="file" accept="image/jpeg,image/png,image/webp">${error("imagen")}</label>`}
