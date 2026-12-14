@@ -33,6 +33,8 @@ export const productos = pgTable("productos", {
   atributos: jsonb("atributos").$type<Record<string, string | number | boolean>>().notNull().default({}),
   /** Números de parte, OEM y equivalencias (SPEC-08 RN-08.17). */
   codigos: text("codigos").array().notNull().default([]),
+  /** Días hábiles de entrega si está agotado o la cantidad excede la existencia (SPEC-08 RN-08.22). */
+  plazoEntregaDias: integer("plazo_entrega_dias"),
   creadoEn: createdAt(),
   actualizadoEn: timestamp("actualizado_en", { withTimezone: true }).notNull().defaultNow(),
 });
