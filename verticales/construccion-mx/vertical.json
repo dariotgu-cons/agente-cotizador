@@ -1,0 +1,10 @@
+{
+  "id": "construccion-mx",
+  "extiende": "construccion",
+  "tasa_conversion": "17.25",
+  "region": {
+    "pais": "MX", "moneda": "MXN", "zona_horaria": "America/Mexico_City",
+    "impuesto": { "nombre": "IVA", "pct": "0.16" },
+    "contacto_telefono": "+52 55 0000 0000", "contacto_correo": "ventas.materialeshorizonte@yopmail.com"
+  }
+}
