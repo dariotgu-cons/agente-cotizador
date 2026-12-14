@@ -3,6 +3,7 @@ import { createInterface } from "node:readline/promises";
 import { stdin, stdout } from "node:process";
 import { mensajes } from "../packages/db/src/schema.js";
 import { createDb } from "../packages/db/src/client.js";
+import { cargarVertical } from "../packages/vertical/src/index.js";
 import {
   buildSystemPrompt, createCatalogoRepo, createCotizacionRepo, createTextAgent, cargarConfig, cargarReglas, crearConversacion, leerCorreoValido, fechaEnZona,
 } from "../packages/agent/src/index.js";
@@ -15,6 +16,7 @@ if (!apiKey || !model || !databaseUrl) {
   process.exit(1);
 }
 
+const vertical = cargarVertical(process.env.VERTICAL ?? "construccion");
 const { db, sql } = createDb(databaseUrl);
 const rl = createInterface({ input: stdin, output: stdout });
 
@@ -52,7 +54,10 @@ try {
     model,
     deps,
     systemPrompt: buildSystemPrompt({
-      nombre_empresa: cfg.nombre_empresa ?? "Materiales Horizonte",
+      nombre_empresa: cfg.nombre_empresa ?? vertical.config.marca.nombre_empresa,
+      agente_nombre: vertical.config.agente.nombre,
+      dominio: vertical.dominio,
+      modulos: vertical.config.modulos,
       max_lineas: deps.config.max_lineas,
       max_alternativas_agotado: deps.config.max_alternativas_agotado,
       moneda: cfg.moneda,

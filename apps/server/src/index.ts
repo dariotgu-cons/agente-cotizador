@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createCotizacionPublicaRepo } from "@paula/db";
+import { cargarVertical } from "@paula/vertical";
 import { cargarConfig } from "@paula/agent";
 import { buildApp } from "./app.js";
 import { marcaDeConfig } from "./marca.js";
@@ -22,6 +23,14 @@ try {
     process.exit(1);
   }
   throw err;
+}
+
+// RN-08.1: paquete de industria inválido detiene el arranque con un error claro
+try {
+  cargarVertical(config.VERTICAL);
+} catch (err) {
+  console.error((err as Error).message);
+  process.exit(1);
 }
 
 // la web compilada (pnpm build); en desarrollo la sirve Vite en otro puerto

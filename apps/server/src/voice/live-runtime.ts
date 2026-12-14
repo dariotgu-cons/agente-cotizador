@@ -4,6 +4,7 @@ import {
   buildSystemPrompt, fechaEnZona, cargarConfig, cargarReglas, createCatalogoRepo, createCotizacionRepo, crearConversacion,
   ejecutarTool, functionDeclarations, imagenProducto, leerCorreoValido, ttlCache, verCotizacion, type ToolDeps,
 } from "@paula/agent";
+import { cargarVertical, type PaqueteCargado } from "@paula/vertical";
 import { DEFAULT_ADMIN_SETTINGS, type AdminSettings } from "../admin/settings.js";
 import type { Config } from "../config.js";
 import { createAudioDump } from "./audio-dump.js";
@@ -37,10 +38,11 @@ export function createProductionRuntime(config: Config): {
   getAdminSettings: () => Promise<AdminSettings>;
   db: ReturnType<typeof createDb>["db"];
 } {
+  const vertical = cargarVertical(config.VERTICAL);
   const { db } = createDb(config.DATABASE_URL);
   const cargarConfigCache = ttlCache(TTL_CONFIG_MS, () => cargarConfig(db));
   return {
-    createBridge: buildBridgeFactory(config, db, cargarConfigCache),
+    createBridge: buildBridgeFactory(config, db, cargarConfigCache, vertical),
     getSessionLimits: async () => {
       const cfg = await cargarConfigCache();
       return {
@@ -64,6 +66,7 @@ function buildBridgeFactory(
   config: Config,
   db: ReturnType<typeof createDb>["db"],
   cargarConfigCache: () => Promise<Record<string, string>>,
+  vertical: PaqueteCargado,
 ): BridgeFactory {
   const reglasCache = ttlCache(TTL_REGLAS_MS, () => cargarReglas(db));
   const imagenesCache = ttlCache(TTL_IMAGENES_MS, async () =>
@@ -104,7 +107,10 @@ function buildBridgeFactory(
         apiKey: config.GEMINI_API_KEY,
         model: config.GEMINI_LIVE_MODEL,
         systemPrompt: buildSystemPrompt({
-          nombre_empresa: cfg.nombre_empresa ?? "Materiales Horizonte",
+          nombre_empresa: cfg.nombre_empresa ?? vertical.config.marca.nombre_empresa,
+          agente_nombre: vertical.config.agente.nombre,
+          dominio: vertical.dominio,
+          modulos: vertical.config.modulos,
           max_lineas: Number(cfg.max_lineas ?? 20),
           max_alternativas_agotado: Number(cfg.max_alternativas_agotado ?? 2),
           moneda: cfg.moneda,

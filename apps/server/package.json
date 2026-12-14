@@ -16,6 +16,7 @@
     "@google/genai": "^3.9.0",
     "@paula/agent": "workspace:*",
     "@paula/db": "workspace:*",
+    "@paula/vertical": "workspace:*",
     "fastify": "^5.0.0",
     "pdfkit": "^0.21.0",
     "sharp": "^0.35.6",
