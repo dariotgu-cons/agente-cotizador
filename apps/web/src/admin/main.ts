@@ -4,6 +4,7 @@ import {
   datosAjuste,
   datosProducto,
   datosTramos,
+  fijarRegion,
   queryFiltros,
   ruta,
   type CamposFormulario,
@@ -133,7 +134,8 @@ function mostrarFallo(
   vista.innerHTML = `<p class="error">${esc(Object.values(res.errores).join(" "))}</p><a class="btn" href="${volver.href}" data-link>${volver.texto}</a>`;
 }
 
-function marca(nombre: string | undefined): void {
+function marca(nombre: string | undefined, regionServidor?: object): void {
+  fijarRegion(regionServidor as Parameters<typeof fijarRegion>[0]);
   if (!nombre) return;
   $("#marca").textContent = nombre;
   document.title = `Panel · ${nombre}`;
@@ -159,7 +161,7 @@ async function pintar(): Promise<void> {
   const lista = await api<Lista>("GET", "/productos");
   if (actual !== turno) return;
   if (!lista.ok) return mostrarFallo(lista);
-  marca(lista.datos.nombre_empresa);
+  marca(lista.datos.nombre_empresa, lista.datos);
   if (r.vista === "nuevo") return pintarNuevo(lista.datos);
   return pintarProducto(r.sku, lista.datos, actual);
 }
@@ -186,7 +188,7 @@ async function pintarLista(actual: number): Promise<void> {
       return false;
     }
     ({ productos, categorias } = res.datos);
-    marca(res.datos.nombre_empresa);
+    marca(res.datos.nombre_empresa, res.datos);
     const destino = document.querySelector("#productos");
     if (destino) destino.innerHTML = renderProductos(productos);
     return true;
@@ -235,7 +237,7 @@ async function pintarCotizaciones(actual: number): Promise<void> {
     );
     if (actual !== turno || mia !== consulta) return;
     if (!res.ok) return mostrarFallo(res, VOLVER_COTIZACIONES);
-    marca(res.datos.nombre_empresa);
+    marca(res.datos.nombre_empresa, res.datos);
     $("#cotizaciones").innerHTML = renderCotizaciones(res.datos.cotizaciones);
   }
 
@@ -257,7 +259,7 @@ async function pintarCotizacion(folio: string, actual: number): Promise<void> {
     const fallo = res.status === 404 ? { errores: { general: "La cotización no existe." } } : res;
     return mostrarFallo(fallo, VOLVER_COTIZACIONES);
   }
-  marca(res.datos.nombre_empresa);
+  marca(res.datos.nombre_empresa, res.datos);
 
   const mostrar = (c: Cotizacion) => {
     vista.innerHTML = vistaCotizacion(c);

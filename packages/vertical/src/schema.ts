@@ -1,7 +1,10 @@
 import { z } from "zod";
 
-/** Códigos de SPEC-10 RN-10.2. T-6.4 los moverá a `packages/agent/src/monedas.ts`. */
-export const MONEDAS_SOPORTADAS = ["USD", "MXN", "GTQ", "HNL", "NIO", "CRC", "DOP", "PEN", "COP"] as const;
+// Import relativo y no `@paula/agent`: agent depende de db y db de este paquete (ciclo). monedas.ts no tiene dependencias.
+import { CODIGOS_MONEDA } from "../../agent/src/monedas.js";
+
+/** Códigos de SPEC-10 RN-10.2, de la tabla única `monedas.ts`. */
+export const MONEDAS_SOPORTADAS: readonly string[] = CODIGOS_MONEDA;
 
 const decimal = z.string().regex(/^\d+(\.\d+)?$/, "debe ser un decimal como texto (ej. \"0.13\")");
 

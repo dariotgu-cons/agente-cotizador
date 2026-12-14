@@ -2,6 +2,7 @@
 // Los montos salen siempre de calcularCotizacion; los precios del modelo se ignoran (CA-04.11).
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
+import { IMPUESTO_POR_DEFECTO, MONEDA_POR_DEFECTO } from "../monedas.js";
 import { calcularCotizacion, type ReglaPrecio } from "../pricing.js";
 import { estadoInventario, type CatalogoRepo, type EstadoInventario, type ProductoCatalogo } from "./buscar-productos.js";
 
@@ -44,12 +45,15 @@ export interface CotizacionDeps {
   reglas: () => Promise<ReglaPrecio[]>;
   config: {
     iva_pct: string;
+    /** ISO 4217 e impuesto de la instancia (SPEC-10); por defecto USD / IVA. */
+    moneda?: string;
+    impuesto_nombre?: string;
     max_lineas: number;
     max_alternativas_agotado: number;
     vigencia_dias: number;
     public_base_url: string;
   };
-  /** YYYY-MM-DD en America/El_Salvador. */
+  /** YYYY-MM-DD en la zona horaria de la instancia (RN-10.7). */
   hoy: () => string;
   /** Abre el campo de correo en pantalla; el servidor, no el modelo, emite el evento (RN-04.15). */
   solicitarCorreo?: (motivo: "cotizacion" | "escalamiento") => Promise<string | null>;
@@ -285,7 +289,8 @@ export async function verCotizacion(deps: CotizacionDeps, raw: unknown = {}) {
   vacio.parse(raw ?? {});
   const [borrador] = await Promise.all([deps.cotizaciones.obtenerBorrador(deps.conversacionId), deps.reglas()]);
   const calc = await calcular(deps, borrador?.lineas ?? []);
-  return borrador?.finalizada ? { ...calc, folio: borrador.finalizada.folio } : calc;
+  const regional = { moneda: deps.config.moneda ?? MONEDA_POR_DEFECTO, impuesto_nombre: deps.config.impuesto_nombre ?? IMPUESTO_POR_DEFECTO };
+  return borrador?.finalizada ? { ...calc, ...regional, folio: borrador.finalizada.folio } : { ...calc, ...regional };
 }
 
 export async function registrarCliente(deps: CotizacionDeps, raw: unknown) {

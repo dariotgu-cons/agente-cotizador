@@ -31,7 +31,7 @@ export function renderCotizaciones(lista: CotizacionResumen[]): string {
         celda("Fecha", esc(fecha(c.fecha))) +
         celda("Cliente", esc(c.cliente ?? "—")) +
         celda("Empresa", esc(c.empresa ?? "—")) +
-        celda("Total", dinero(c.total), "num") +
+        celda("Total", dinero(c.total, c.moneda), "num") +
         celda("Estado", estado(c.estado)) +
         celda("Disponibilidad", c.sujeto_disponibilidad ? "Sujeta a disponibilidad" : "—") +
         `</tr>`,
@@ -51,8 +51,8 @@ export function vistaCotizacion(c: Cotizacion): string {
         `<tr>` +
         celda("Producto", `<div>${esc(l.sku)} · ${esc(l.nombre)}${notas}</div>`) +
         celda("Cantidad", `${cantidad(l.cantidad)} ${esc(l.unidad)}`, "num") +
-        celda("Precio unitario", dinero(l.precio_unitario), "num") +
-        celda("Total de línea", dinero(l.neto), "num") +
+        celda("Precio unitario", dinero(l.precio_unitario, c.moneda), "num") +
+        celda("Total de línea", dinero(l.neto, c.moneda), "num") +
         `</tr>`
       );
     })
@@ -78,9 +78,9 @@ export function vistaCotizacion(c: Cotizacion): string {
 <div class="botones"><a class="btn" href="${esc(c.url_publica)}" target="_blank" rel="noopener">Ver página pública</a>${aceptar}</div></section>
 <section class="panel"><h3>Líneas</h3>${tabla(["Producto", "Cantidad", "Precio unitario", "Total de línea"], filas)}
 <dl class="datos totales">${
-    dato("Subtotal", dinero(c.subtotal_neto)) +
-    dato(c.iva_pct ? `IVA (${porcentaje(c.iva_pct)}%)` : "IVA", dinero(c.iva)) +
-    dato("Total", `<strong>${dinero(c.total)}</strong>`)
+    dato("Subtotal", dinero(c.subtotal_neto, c.moneda)) +
+    dato(c.iva_pct ? `${esc(c.impuesto_nombre)} (${porcentaje(c.iva_pct)}%)` : esc(c.impuesto_nombre), dinero(c.iva, c.moneda)) +
+    dato("Total", `<strong>${dinero(c.total, c.moneda)}</strong>`)
   }</dl></section>
 <section class="panel"><h3>Transcripción</h3>${transcripcion}</section>`;
 }

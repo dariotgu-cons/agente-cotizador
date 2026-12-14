@@ -86,6 +86,10 @@ export const cotizaciones = pgTable("cotizaciones", {
   iva: money("iva").notNull().default("0"),
   total: money("total").notNull().default("0"),
   ivaPct: numeric("iva_pct", { precision: 5, scale: 4 }),
+  /** ISO 4217 al crear el borrador; no cambia después (RN-10.4). */
+  moneda: text("moneda").notNull().default("USD"),
+  /** IVA, ISV, ITBIS… (RN-10.6). */
+  impuestoNombre: text("impuesto_nombre").notNull().default("IVA"),
   vigenteHasta: date("vigente_hasta"),
   creadoEn: createdAt(),
   finalizadaEn: timestamp("finalizada_en", { withTimezone: true }),

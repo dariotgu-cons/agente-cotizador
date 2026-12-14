@@ -4,7 +4,7 @@ import { stdin, stdout } from "node:process";
 import { mensajes } from "../packages/db/src/schema.js";
 import { createDb } from "../packages/db/src/client.js";
 import {
-  buildSystemPrompt, createCatalogoRepo, createCotizacionRepo, createTextAgent, cargarConfig, cargarReglas, crearConversacion, leerCorreoValido,
+  buildSystemPrompt, createCatalogoRepo, createCotizacionRepo, createTextAgent, cargarConfig, cargarReglas, crearConversacion, leerCorreoValido, fechaEnZona,
 } from "../packages/agent/src/index.js";
 
 const apiKey = process.env.GEMINI_API_KEY;
@@ -15,22 +15,23 @@ if (!apiKey || !model || !databaseUrl) {
   process.exit(1);
 }
 
-/** YYYY-MM-DD en America/El_Salvador. */
-const hoy = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/El_Salvador" }).format(new Date());
-
 const { db, sql } = createDb(databaseUrl);
 const rl = createInterface({ input: stdin, output: stdout });
 
 try {
   const cfg = await cargarConfig(db);
+  /** YYYY-MM-DD en la zona horaria de la instancia (RN-10.7). */
+  const hoy = () => fechaEnZona(cfg.zona_horaria);
   const conversacionId = await crearConversacion(db);
   const deps = {
     conversacionId,
     catalogo: createCatalogoRepo(db),
-    cotizaciones: createCotizacionRepo(db, { iva_pct: cfg.iva_pct ?? "0.13", hoy }),
+    cotizaciones: createCotizacionRepo(db, { iva_pct: cfg.iva_pct ?? "0.13", moneda: cfg.moneda, impuesto_nombre: cfg.impuesto_nombre, hoy }),
     reglas: () => cargarReglas(db),
     config: {
       iva_pct: cfg.iva_pct ?? "0.13",
+      moneda: cfg.moneda,
+      impuesto_nombre: cfg.impuesto_nombre,
       max_lineas: Number(cfg.max_lineas ?? 20),
       max_alternativas_agotado: Number(cfg.max_alternativas_agotado ?? 2),
       vigencia_dias: Number(cfg.vigencia_dias ?? 15),
@@ -54,6 +55,8 @@ try {
       nombre_empresa: cfg.nombre_empresa ?? "Materiales Horizonte",
       max_lineas: deps.config.max_lineas,
       max_alternativas_agotado: deps.config.max_alternativas_agotado,
+      moneda: cfg.moneda,
+      impuesto_nombre: cfg.impuesto_nombre,
     }),
     onEvent: async (e) => {
       await db.insert(mensajes).values({

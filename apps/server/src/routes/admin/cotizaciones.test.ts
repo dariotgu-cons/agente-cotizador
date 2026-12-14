@@ -28,7 +28,7 @@ class MemoriaRepo implements CotizacionesAdminRepo {
   async listar() {
     return [...this.cotizaciones]
       .sort((a, b) => b.fecha.localeCompare(a.fecha))
-      .map(({ lineas, mensajes, subtotal_neto, iva, iva_pct, token_publico, ...c }) => ({
+      .map(({ lineas, mensajes, subtotal_neto, iva, iva_pct, impuesto_nombre, token_publico, ...c }) => ({
         ...c,
         sujeto_disponibilidad: lineas.some((l) => l.sujeto_disponibilidad),
       }));
@@ -67,6 +67,8 @@ async function cotizarConPaula(repo: MemoriaRepo, cliente: { nombre: string; emp
         empresa: datos.empresa,
         estado: "enviada",
         iva_pct: "0.1300",
+        moneda: "USD",
+        impuesto_nombre: "IVA",
         ...d,
         lineas: borrador.lineas.map((l) => ({
           sku: l.sku, nombre: l.nombre, unidad: l.unidad, cantidad: l.cantidad.toFixed(2),
@@ -139,6 +141,7 @@ describe("lista (RN-07.12)", () => {
         empresa: "Constructora Sol",
         total: emitida.total,
         estado: "enviada",
+        moneda: "USD",
         vigente_hasta: "2026-12-28",
         sujeto_disponibilidad: false,
       },

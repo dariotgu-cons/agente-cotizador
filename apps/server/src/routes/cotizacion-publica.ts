@@ -2,7 +2,7 @@
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { z } from "zod";
 import type { CotizacionPublicaRepo } from "@paula/db";
-import { hoyElSalvador } from "../cotizacion/estado.js";
+import { fechaEnZona } from "@paula/agent";
 import { cargarMiniatura } from "../cotizacion/miniatura.js";
 import { PAGINA_ERROR, PAGINA_NO_ENCONTRADA, renderPagina } from "../cotizacion/pagina.js";
 import { generarPdf, type CargarMiniatura } from "../cotizacion/pdf.js";
@@ -33,7 +33,7 @@ function html(reply: FastifyReply, codigo: number, cuerpo: string) {
     .send(cuerpo);
 }
 
-export function cotizacionPublicaRoutes({ repo, hoy = hoyElSalvador, miniatura = cargarMiniatura }: PublicaOptions) {
+export function cotizacionPublicaRoutes({ repo, hoy, miniatura = cargarMiniatura }: PublicaOptions) {
   return async (app: FastifyInstance): Promise<void> => {
     // El error por defecto de Fastify mostraría la consulta, con el token, a quien abre la página.
     app.setErrorHandler(async (err, req, reply) => {
@@ -45,7 +45,10 @@ export function cotizacionPublicaRoutes({ repo, hoy = hoyElSalvador, miniatura =
     const buscar = async (param: string) => {
       const token = tokenSchema.safeParse(param);
       const cotizacion = token.success ? await repo.obtener(token.data) : null;
-      return cotizacion && { token: token.data, vista: vistaCotizacion(cotizacion, await repo.empresa(), hoy()) };
+      if (!cotizacion) return null;
+      const empresa = await repo.empresa();
+      const fecha = hoy ? hoy() : fechaEnZona(empresa.zona_horaria);
+      return { token: token.data, vista: vistaCotizacion(cotizacion, empresa, fecha) };
     };
 
     app.get<{ Params: { token: string } }>("/c/:token", async (req, reply) => {

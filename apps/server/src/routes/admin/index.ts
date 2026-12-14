@@ -26,7 +26,7 @@ export interface AdminContext {
   productos?: ProductosAdminRepo;
   /** Por defecto se crea sobre `db`; inyectable en pruebas. */
   cotizaciones?: CotizacionesAdminRepo;
-  /** Fecha YYYY-MM-DD de El Salvador; inyectable en pruebas. */
+  /** Fecha YYYY-MM-DD en la zona horaria de la instancia; inyectable en pruebas. */
   hoy?: () => string;
 }
 

@@ -25,11 +25,11 @@ describe("consultas de la página pública", () => {
 
   it("mapea cabecera y líneas sin leer existencias ni la conversación (RN-05.10, RN-06.12)", async () => {
     const { repo, consultas } = falso([
-      [["uuid", "COT-2026-0001", "2026-12-13 10:00:00+00", "enviada", "2026-12-28", "Ana", null, null, "97.50", "12.68", "0.1300", "110.18"]],
+      [["uuid", "COT-2026-0001", "2026-12-13 10:00:00+00", "enviada", "2026-12-28", "Ana", null, null, "97.50", "12.68", "0.1300", "MXN", "ISV", "110.18"]],
       [["CEM-001", "Cemento", "saco", "10.00", "9.75", "0.0000", "0.00", "97.50", false, null, "Cemento y concreto"]],
     ]);
     const c = await repo.obtener("tok");
-    expect(c).toMatchObject({ folio: "COT-2026-0001", fecha: "2026-12-13T10:00:00.000Z", cliente: "Ana", total: "110.18" });
+    expect(c).toMatchObject({ folio: "COT-2026-0001", fecha: "2026-12-13T10:00:00.000Z", cliente: "Ana", total: "110.18", moneda: "MXN", impuesto_nombre: "ISV" });
     expect(c).not.toHaveProperty("id");
     expect(c!.lineas).toEqual([
       {

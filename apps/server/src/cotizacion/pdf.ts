@@ -154,7 +154,7 @@ export async function generarPdf(v: VistaCotizacion, cargarMiniatura: CargarMini
   total(v.iva_etiqueta, v.iva, NORMAL, 10);
   raya(COLOR.texto, 1.5, izquierda);
   y += 6;
-  total("Total (USD)", v.total, NEGRITA, 13);
+  total(`Total (${v.moneda})`, v.total, NEGRITA, 13);
 
   // Notas (RN-05.8) y contacto (RN-05.9).
   y += 12;

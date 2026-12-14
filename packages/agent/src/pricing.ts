@@ -87,7 +87,7 @@ function reglaAplica(r: ReglaPrecio, fecha: string): boolean {
   return true;
 }
 
-/** RN-02.7: recalcula todo desde cero. `fecha` es YYYY-MM-DD (America/El_Salvador). */
+/** RN-02.7: recalcula todo desde cero. `fecha` es YYYY-MM-DD (zona horaria de la instancia, RN-10.7). */
 export function calcularCotizacion(
   items: ItemCotizacion[],
   reglas: ReglaPrecio[],

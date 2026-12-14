@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { cargarVertical, validarPaquete } from "@paula/vertical";
+import { MONEDA_POR_DEFECTO, ZONA_HORARIA_POR_DEFECTO } from "../../agent/src/monedas.js";
 import { configDePaquete, estadoInventario, productosDePaquete, tramosDePaquete, verificarVertical } from "../seed/data.js";
 
 const paquete = cargarVertical("construccion");
@@ -61,8 +62,8 @@ describe("paquete de construcción T-6.2", () => {
     expect(cat).toHaveLength(30);
     expect(Object.values(TRAMOS).flat()).toHaveLength(6);
     expect(CONFIG).toMatchObject({
-      vertical: "construccion", nombre_empresa: "Materiales Horizonte", moneda: "USD", iva_pct: "0.13",
-      voz_paula: "Kore", zona_horaria: "America/El_Salvador", unidades_permitidas: "unidad,saco,metro,m²,m³,galón,caja",
+      vertical: "construccion", nombre_empresa: "Materiales Horizonte", moneda: MONEDA_POR_DEFECTO, iva_pct: "0.13",
+      voz_paula: "Kore", zona_horaria: ZONA_HORARIA_POR_DEFECTO, unidades_permitidas: "unidad,saco,metro,m²,m³,galón,caja",
     });
   });
 

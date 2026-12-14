@@ -6,6 +6,7 @@ import {
   actualizarItem, actualizarItemInput, agregarItem, agregarItemInput, escalarAHumano, escalarInput, finalizarCotizacion,
   pedirCorreo, pedirCorreoInput, registrarCliente, registrarClienteInput, verCotizacion, type CotizacionDeps,
 } from "./tools/cotizacion.js";
+import { MONEDA_POR_DEFECTO } from "./monedas.js";
 import { sinImagenes, vistaModelo } from "./vista-modelo.js";
 
 export type ToolDeps = CotizacionDeps & BuscarProductosDeps;
@@ -63,12 +64,21 @@ export function functionDeclarations(): FunctionDeclaration[] {
   }));
 }
 
+/** RN-10.8: las respuestas con montos llevan la moneda (ISO); el modelo no convierte nada. */
+function conMoneda(salida: unknown, moneda: string): unknown {
+  if (!salida || typeof salida !== "object" || Array.isArray(salida)) return salida;
+  const o = salida as Record<string, unknown>;
+  const llevaMontos = ["totales", "total", "total_cotizacion_con_iva", "resultados", "linea", "lineas"].some((k) => k in o);
+  return llevaMontos && !("moneda" in o) ? { ...o, moneda } : salida;
+}
+
 /** Ejecuta una tool; los errores de validación vuelven al modelo como error controlado (regla dura 5). */
 export async function ejecutarTool(deps: ToolDeps, name: string, args: unknown): Promise<unknown> {
   const t = TOOLS[name];
   if (!t) return { error: "tool_desconocida" };
   try {
-    return vistaModelo(name, await t.run(deps, args ?? {}));
+    const salida = await t.run(deps, args ?? {});
+    return conMoneda(vistaModelo(name, salida), deps.config.moneda ?? MONEDA_POR_DEFECTO);
   } catch (e) {
     if (e instanceof z.ZodError) return { error: "entrada_invalida", detalle: e.issues.map((i) => i.message) };
     return { error: "error_interno" };

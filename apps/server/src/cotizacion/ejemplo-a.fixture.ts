@@ -36,6 +36,8 @@ export function ejemploA(cambios: Partial<CotizacionPublica> = {}): CotizacionPu
     subtotal_neto: calc.subtotal_neto,
     iva: calc.iva,
     iva_pct: "0.1300",
+    moneda: "USD",
+    impuesto_nombre: "IVA",
     total: calc.total,
     lineas: calc.lineas.map((l, i) => ({
       ...datos[i]!,

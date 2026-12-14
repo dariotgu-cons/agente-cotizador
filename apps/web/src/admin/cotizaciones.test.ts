@@ -6,13 +6,13 @@ import { fecha, porcentaje, ruta, type Cotizacion, type CotizacionResumen } from
 import { renderCotizaciones, vistaCotizacion, vistaCotizaciones } from "./views-cotizaciones.js";
 
 const resumen: CotizacionResumen = {
-  folio: "COT-2026-0001", fecha: "2026-12-14T03:00:00.000Z", cliente: "Ana <b>", empresa: null, total: "1110.18",
+  folio: "COT-2026-0001", fecha: "2026-12-14T03:00:00.000Z", cliente: "Ana <b>", empresa: null, total: "1110.18", moneda: "USD",
   estado: "enviada", vigente_hasta: "2026-12-28", sujeto_disponibilidad: true,
 };
 
 const detalle: Cotizacion = {
   ...resumen,
-  subtotal_neto: "982.46", iva: "127.72", iva_pct: "0.1300", url_publica: "http://x.test/c/tok",
+  subtotal_neto: "982.46", iva: "127.72", iva_pct: "0.1300", impuesto_nombre: "IVA", url_publica: "http://x.test/c/tok",
   lineas: [{
     sku: "CEM-001", nombre: "Cemento gris", unidad: "saco", cantidad: "100.00", precio_unitario: "9.75",
     bruto: "975.00", pct_descuento: "0.0500", descuento: "48.75", neto: "926.25", sujeto_disponibilidad: true,

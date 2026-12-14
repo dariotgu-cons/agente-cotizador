@@ -1,5 +1,23 @@
 // Modelo puro del panel (sin DOM): rutas, formato y datos que viajan a la API de SPEC-07.
 // Montos y cantidades son siempre strings decimales: aquí no se calcula con ellos.
+// Tabla de monedas única (SPEC-10 RN-10.2): módulo sin dependencias, compartido con el servidor.
+import {
+  fechaEnZona, formatearDinero, IMPUESTO_POR_DEFECTO, MONEDA_POR_DEFECTO, ZONA_HORARIA_POR_DEFECTO,
+} from "../../../../packages/agent/src/monedas.js";
+
+/** Moneda, impuesto y zona de la instancia; el servidor los manda y aquí solo se muestran (RN-10.3). */
+export const region = {
+  moneda: MONEDA_POR_DEFECTO,
+  impuesto_nombre: IMPUESTO_POR_DEFECTO,
+  zona_horaria: ZONA_HORARIA_POR_DEFECTO,
+};
+
+export function fijarRegion(r: { moneda?: unknown; impuesto_nombre?: unknown; zona_horaria?: unknown } | undefined): void {
+  if (!r) return;
+  for (const k of ["moneda", "impuesto_nombre", "zona_horaria"] as const) {
+    if (typeof r[k] === "string" && r[k]) region[k] = r[k];
+  }
+}
 
 export interface Producto {
   sku: string;
@@ -49,6 +67,8 @@ export interface CotizacionResumen {
   cliente: string | null;
   empresa: string | null;
   total: string;
+  /** ISO 4217 guardado en la cotización (RN-10.4). */
+  moneda: string;
   estado: "enviada" | "aceptada" | "vencida";
   vigente_hasta: string | null;
   sujeto_disponibilidad: boolean;
@@ -59,6 +79,7 @@ export interface Cotizacion extends Omit<CotizacionResumen, "sujeto_disponibilid
   iva: string;
   /** Fracción decimal: "0.1300" es 13%. */
   iva_pct: string | null;
+  impuesto_nombre: string;
   url_publica: string;
   lineas: {
     sku: string;
@@ -91,18 +112,16 @@ export function ruta(pathname: string): Ruta {
   return sku === "nuevo" ? { vista: "nuevo" } : { vista: "producto", sku: decodeURIComponent(sku) };
 }
 
-export function dinero(decimal: string): string {
-  const [entero = "0", dec = "00"] = decimal.split(".");
-  return `$${entero.replace(/\B(?=(\d{3})+(?!\d))/g, ",")}.${dec}`;
+export function dinero(decimal: string, moneda: string = region.moneda): string {
+  return formatearDinero(decimal, moneda);
 }
 
 /** "35.00" → "35", "2.50" → "2.5". */
 export const cantidad = (decimal: string): string =>
   decimal.includes(".") ? decimal.replace(/0+$/, "").replace(/\.$/, "") : decimal;
 
-/** Fecha de emisión en El Salvador, la misma zona con la que se calcula la vigencia. */
-export const fecha = (iso: string): string =>
-  new Intl.DateTimeFormat("en-CA", { timeZone: "America/El_Salvador" }).format(new Date(iso));
+/** Fecha de emisión en la zona de la instancia, la misma con la que se calcula la vigencia (RN-10.7). */
+export const fecha = (iso: string): string => fechaEnZona(region.zona_horaria, new Date(iso));
 
 /** Fracción "0.0500" → "5" (%), moviendo el punto en el string. */
 export function porcentaje(fraccion: string): string {
