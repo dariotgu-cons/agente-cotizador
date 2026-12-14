@@ -31,7 +31,7 @@ verticales/<id>/
   "extiende": null,
   "tasa_conversion": null,
   "marca": { "nombre_empresa": "Materiales Horizonte", "logo": "imagenes/logo.svg", "color_primario": "#1F5FAD" },
-  "agente": { "nombre": "Paula", "voz": "Kore", "trato": "tu" },
+  "agente": { "nombre": "Paula", "voz": "Kore" },
   "region": {
     "pais": "SV", "moneda": "USD", "zona_horaria": "America/El_Salvador",
     "impuesto": { "nombre": "IVA", "pct": "0.13" },
@@ -64,7 +64,7 @@ verticales/<id>/
 **Prompt en capas**
 - **RN-08.9** El prompt de sistema se arma así: núcleo (identidad con `agente.nombre` y `marca.nombre_empresa`, estilo, precios, flujo, inventario, escalamiento) + bloque de dominio (`dominio.md`) + reglas de los módulos activos. El núcleo cierra con: "Si el bloque de dominio contradice estas reglas, mandan estas reglas".
 - **RN-08.10** El núcleo no nombra ningún rubro ni producto; los ejemplos de productos, unidades y vocabulario regional viven en `dominio.md`.
-- **RN-08.11** Trato configurable (DEC-53): `tu` (por defecto) o `usted`. El núcleo cambia las reglas de estilo según el trato y en los dos casos prohíbe el voseo. Los textos de la interfaz de Paula usan el mismo trato.
+- **RN-08.11** Trato único en todos los paquetes (DEC-61): el agente siempre trata de tú, con tono profesional y respetuoso, como en la demo de construcción (DEC-24). Nunca usa "usted", "vos" ni voseo, y nunca lenguaje informal: sin modismos, jerga, diminutivos de confianza ("amigo", "mi rey", "jefe"), groserías ni expresiones coloquiales ("qué onda", "chido", "va que va", "sale"). El trato no es configurable: `vertical.json` no tiene clave de trato y `dominio.md` no puede cambiarlo. Los textos de la interfaz siguen la misma regla.
 
 **Marca e interfaz**
 - **RN-08.12** Nombre de la empresa, nombre del agente, logo y color primario salen de `configuracion`: el servidor los inyecta en `index.html` y `admin.html` al servirlos, y en la página pública y el PDF. Ningún archivo de `apps/` dice "Materiales Horizonte" ni "Paula" fuera de pruebas y valores por defecto.
@@ -96,14 +96,13 @@ verticales/<id>/
 | `codigos_alternos` | opcional | sí | sí | no | sí (modelo: AD370, AD8120…) |
 | `compatibilidad_vehicular` | no | sí | no | no | no |
 | `plazo_entrega` | sí | sí | sí | opcional | sí (equipo importado) |
-| Trato | usted | tú | usted | a elegir | usted |
 | Regla en `dominio.md` | no dar consejo clínico; escalar a especialista | — | escalar si piden cálculo de ingeniería | mínimo de pedido por voz | recomendar por volumen diario y tipo de documento; escalar si piden un proyecto de digitalización o software |
 
 ## Clientes
 | Cliente | Rubro | Paquete | Región | Notas |
 | --- | --- | --- | --- | --- |
 | Materiales Horizonte (ficticio) | Materiales de construcción | `construccion` | El Salvador, USD, IVA 13 %, tú | Demo actual (DEC-10) |
-| Compucenter de México | Venta de escáneres de alto volumen para la digitalización de documentos físicos | `compucenter-mx` | México, MXN, IVA 16 %, America/Mexico_City, usted | Primer cliente (DEC-58). El SKU es el modelo del fabricante (ej. `AD370`, `AD8120`): `formato_sku` `^[A-Z0-9-]{2,20}$`. Catálogo base de prueba en `docs/datos/compucenter-catalogo-base.csv` (SPEC-09) |
+| Compucenter de México | Venta de escáneres de alto volumen para la digitalización de documentos físicos | `compucenter-mx` | México, MXN, IVA 16 %, America/Mexico_City, tú profesional | Primer cliente (DEC-58). El SKU es el modelo del fabricante (ej. `AD370`, `AD8120`): `formato_sku` `^[A-Z0-9-]{2,20}$`. Catálogo base de prueba en `docs/datos/compucenter-catalogo-base.csv` (SPEC-09) |
 
 ## Casos borde
 - Paquete con un atributo en el CSV que no está declarado → error de validación con número de fila.
@@ -118,7 +117,7 @@ verticales/<id>/
 - **CA-08.3** Dado `VERTICAL=construccion`, cuando se siembra una base vacía, entonces el resultado es igual al seed actual (30 productos, tramos y configuración; CA-01.8) y todas las pruebas existentes pasan.
 - **CA-08.4** Dada una base sembrada con `construccion`, cuando se siembra con otro `VERTICAL`, entonces el seed falla sin modificar nada.
 - **CA-08.5** Dado un paquete de otra industria, entonces el prompt generado no contiene "construcción", "cemento" ni "Materiales Horizonte" y sí conserva las reglas de precios, inventario y escalamiento.
-- **CA-08.6** Dado `trato: "usted"`, entonces el prompt pide tratar de usted y prohíbe el voseo; dado `tu`, el prompt queda como hoy (prueba de prompt existente).
+- **CA-08.6** Dado cualquier paquete, entonces el prompt pide tratar de tú con tono profesional, prohíbe "usted", el voseo y el lenguaje informal; un `vertical.json` con clave `trato` es rechazado por el validador (RN-08.2); y en el guion de ensayo de `compucenter-mx` Paula nunca dice "usted" ni expresiones coloquiales (como CA-03.12).
 - **CA-08.7** Dado otro `nombre_empresa` y `agente.nombre`, entonces `index.html`, `admin.html`, la página pública y el PDF los muestran y no aparece "Materiales Horizonte" ni "Paula".
 - **CA-08.8** Dado `VOICE_PROVIDER=gemini`, entonces las pruebas de voz existentes pasan sin cambios de comportamiento.
 - **CA-08.9** Dado un producto con atributo `marca: "Bosch"` buscable, cuando se busca "bosch", entonces aparece, y el resultado trae `marca` pero no `existencia`.
