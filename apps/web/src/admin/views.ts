@@ -1,5 +1,6 @@
 // HTML de las pantallas del panel (SPEC-07). Funciones puras: todo texto externo pasa por `esc`.
 import { esc } from "../ui/render.js";
+import { AGENTE } from "../marca.js";
 import { cantidad, dinero, region, type Filtros, type Movimiento, type Producto, type Tramo } from "./model.js";
 
 const error = (campo: string) => `<small class="error" data-error="${campo}" role="alert"></small>`;
@@ -70,9 +71,9 @@ export function formularioAjuste(p: Pick<Producto, "sku" | "existencia" | "unida
 </form>`;
 }
 
-const AYUDA_SINONIMOS =
+const AYUDA_SINONIMOS = () =>
   "Escribe cómo piden tus clientes este producto, uno por línea o separados por coma. Incluye nombres cortos y el vocabulario de tu región: " +
-  "por ejemplo, para piedra triturada: grava, piedrín, ripio; para varilla: fierro. Paula los usa al buscar.";
+  `por ejemplo, para piedra triturada: grava, piedrín, ripio; para varilla: fierro. ${AGENTE} los usa al buscar.`;
 
 /** Alta (`p` null) o edición: la edición no muestra SKU ni existencia (RN-07.7, RN-06.3). */
 export function formularioProducto(p: Producto | null, unidades: string[], categorias: string[]): string {
@@ -95,9 +96,9 @@ ${p ? "" : campo("existencia", "Existencia inicial", "0", decimal)}
 ${campo("existencia_minima", "Existencia mínima (aviso de stock bajo)", p?.existencia_minima ?? "10", decimal)}
 <label class="ancho">Descripción<textarea name="descripcion" rows="2" maxlength="1000">${esc(p?.descripcion ?? "")}</textarea>${error("descripcion")}</label>
 <label class="ancho">Sinónimos<textarea name="sinonimos" rows="4" aria-describedby="ayuda-sinonimos">${esc(p?.sinonimos.join("\n") ?? "")}</textarea>
-<span id="ayuda-sinonimos" class="ayuda">${AYUDA_SINONIMOS}</span><small class="aviso-campo" data-aviso="sinonimos"></small>${error("sinonimos")}</label>
+<span id="ayuda-sinonimos" class="ayuda">${AYUDA_SINONIMOS()}</span><small class="aviso-campo" data-aviso="sinonimos"></small>${error("sinonimos")}</label>
 ${casilla("permite_decimal", "Permite cantidades con decimales", p?.permite_decimal ?? false)}
-${casilla("activo", "Activo (Paula lo ofrece)", p?.activo ?? true)}
+${casilla("activo", `Activo (${AGENTE} lo ofrece)`, p?.activo ?? true)}
 ${p ? "" : `<label class="ancho">Imagen (JPG, PNG o WebP)<input name="imagen" type="file" accept="image/jpeg,image/png,image/webp">${error("imagen")}</label>`}
 <div class="ancho">${error("general")}<button class="btn btn--primario" type="submit">${p ? "Guardar cambios" : "Crear producto"}</button></div>
 </form>`;

@@ -6,6 +6,7 @@ import {
   cargarConfig, estadoInventario, IMPUESTO_POR_DEFECTO, MONEDA_POR_DEFECTO, normalizar, ZONA_HORARIA_POR_DEFECTO,
 } from "@paula/agent";
 import { createProductosAdminRepo, type ProductoAdmin, type Tramo } from "@paula/db";
+import { marcaDeConfig, type Marca } from "../../marca.js";
 import type { AdminContext } from "./index.js";
 
 /** Decimal de hasta 2 posiciones que cabe en numeric(12,2). */
@@ -163,14 +164,19 @@ function aFraccion(porcentaje: string): string {
   return `${s.slice(0, -4)}.${s.slice(-4)}`;
 }
 
-const AVISO_SINONIMOS = "Agrega al menos un sinónimo para que Paula reconozca el producto cuando lo pidan de otra forma.";
-const avisos = (p: ProductoAdmin): Record<string, string> => (p.sinonimos.length ? {} : { sinonimos: AVISO_SINONIMOS });
+const avisoSinonimos = (agente: string) =>
+  `Agrega al menos un sinónimo para que ${agente} reconozca el producto cuando lo pidan de otra forma.`;
+const avisos = (p: ProductoAdmin, agente: string): Record<string, string> =>
+  p.sinonimos.length ? {} : { sinonimos: avisoSinonimos(agente) };
 
 type ConSku = { Params: { sku: string } };
 
-/** Marca del panel (RN-07.16). */
+/** Marca de la instancia (RN-08.12); los valores por defecto solo aplican sin base o sin claves. */
+export const marcaAdmin = async (context: AdminContext): Promise<Marca> =>
+  marcaDeConfig(context.db ? await cargarConfig(context.db) : {});
+
 export const nombreEmpresa = async (context: AdminContext): Promise<string> =>
-  (context.db ? (await cargarConfig(context.db)).nombre_empresa : undefined) ?? "Materiales Horizonte"; // DEC-10
+  (await marcaAdmin(context)).nombre_empresa;
 
 /** Moneda, impuesto y zona horaria de la instancia (SPEC-10); la moneda es de solo lectura en el panel (RN-10.3). */
 export const regionConfig = async (context: AdminContext) => {
@@ -226,7 +232,7 @@ export function productosRoutes(context: AdminContext) {
       if (unidad) return invalido(reply, { unidad });
       const creado = await repo.crear(body.data);
       if (!creado) return invalido(reply, { sku: "Ya existe un producto con este SKU." });
-      return reply.code(201).send({ producto: vista(creado), avisos: avisos(creado) });
+      return reply.code(201).send({ producto: vista(creado), avisos: avisos(creado, (await marcaAdmin(context)).agente_nombre) });
     });
 
     app.get<ConSku>("/productos/:sku", async (req, reply) => {
@@ -250,7 +256,7 @@ export function productosRoutes(context: AdminContext) {
       if (unidad) return invalido(reply, { unidad });
       const actualizado = await repo.actualizar(sku, body.data);
       if (!actualizado) return noEncontrado(reply);
-      return { producto: vista(actualizado), avisos: avisos(actualizado) };
+      return { producto: vista(actualizado), avisos: avisos(actualizado, (await marcaAdmin(context)).agente_nombre) };
     });
 
     app.put<ConSku>("/productos/:sku/tramos", async (req, reply) => {
