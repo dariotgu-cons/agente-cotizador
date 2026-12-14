@@ -5,41 +5,10 @@ import { sinImagenes } from "@paula/agent";
 import type { AudioDump } from "./audio-dump.js";
 import type { FraseEspera } from "./frase-espera.js";
 import { createMetricsTracker, type VoiceMetricsRecord } from "./metrics.js";
+import type { LiveCallbacks, LiveConnector, LiveLink, LiveMessage } from "./provider.js";
 import type { BridgeFactory, ClientMessage, ServerMessage, VoiceBridge } from "./protocol.js";
 
-/** Subconjunto de los mensajes de Gemini Live que usamos. */
-export interface LiveMessage {
-  serverContent?: {
-    modelTurn?: { parts?: { inlineData?: { data?: string; mimeType?: string } }[] };
-    interrupted?: boolean;
-    turnComplete?: boolean;
-    inputTranscription?: { text?: string };
-    outputTranscription?: { text?: string };
-  };
-  toolCall?: { functionCalls?: { id?: string; name?: string; args?: Record<string, unknown> }[] };
-  goAway?: { timeLeft?: string };
-  sessionResumptionUpdate?: { newHandle?: string; resumable?: boolean };
-}
-
-export interface LiveCallbacks {
-  onmessage: (m: LiveMessage) => void;
-  onclose?: () => void;
-  onerror?: (e: unknown) => void;
-}
-
-/** Conexión abierta con Gemini Live (se sustituye en pruebas). */
-export interface LiveLink {
-  sendAudio(base64Pcm16k: string): void;
-  sendText(text: string): void;
-  /** Texto escrito por el cliente, por el mismo canal en tiempo real que la voz (RN-03.24). */
-  sendUserText(text: string): void;
-  /** El cliente silenció el micrófono: Gemini procesa el turno sin esperar más audio (RN-03.20). */
-  endAudioStream(): void;
-  sendToolResponse(responses: { id?: string; name?: string; response: Record<string, unknown> }[]): void;
-  close(): void;
-}
-
-export type LiveConnector = (handle: string | null, cb: LiveCallbacks) => Promise<LiveLink>;
+export type { LiveMessage, LiveCallbacks, LiveLink, LiveConnector };
 
 export interface MensajeGuardado {
   rol: "cliente" | "paula" | "tool";
