@@ -17,6 +17,7 @@
     ]
   },
   "modulos": { "codigos_alternos": false, "compatibilidad_vehicular": false, "plazo_entrega": false },
+  "limites": { "sesiones_por_ip_hora": 60, "sesiones_simultaneas": 20 },
   "parametros": { "vigencia_dias": "15", "max_lineas": "20" },
   "textos": { "ejemplo_pedido": "dos cajas de producto de ejemplo" }
 }

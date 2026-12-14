@@ -11,6 +11,7 @@ Copia esta carpeta a `verticales/<id>/`, ajusta los archivos y corre `pnpm verti
 - `region`: `pais` (ISO 2), `moneda` (una de USD, MXN, GTQ, HNL, NIO, CRC, DOP, PEN, COP), `zona_horaria` (IANA), `impuesto` (`nombre` y `pct` como fracción: "0.16"), contacto. Los correos de ejemplo son siempre `@yopmail.com` (DEC-30).
 - `catalogo.formato_sku`: expresión regular del SKU. `unidades`: unidades permitidas. `atributos`: ficha técnica; cada uno agrega una columna a `catalogo.csv` (`clave`, `etiqueta`, `tipo` texto|numero|booleano, `buscable`, `para_modelo`).
 - `modulos`: `codigos_alternos` agrega la columna `codigos`; `plazo_entrega` agrega `plazo_entrega_dias`; `compatibilidad_vehicular` permite `compatibilidades.csv`.
+- `limites` (opcional): `sesiones_por_ip_hora` y `sesiones_simultaneas` (enteros positivos). Si faltan, el seed usa 60 y 20.
 - `parametros` y `textos`: valores de configuración y textos de interfaz. No hay clave de trato: el agente siempre trata de tú profesional (DEC-61).
 
 ## Archivos

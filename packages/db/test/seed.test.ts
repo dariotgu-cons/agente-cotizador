@@ -38,6 +38,15 @@ describe("seed T-1.2", () => {
     expect(TRAMOS["BLO-001"]!.map((t) => t.cantidadMin)).toEqual(["500", "1000"]);
   });
 
+  it("T-7.6: límites de sesión 60 y 20 por defecto, o los del paquete", () => {
+    expect(CONFIG.sesiones_por_ip_hora).toBe("60");
+    expect(CONFIG.sesiones_simultaneas).toBe("20");
+    const custom = { ...paquete, config: { ...paquete.config, limites: { sesiones_por_ip_hora: 7, sesiones_simultaneas: 2 } } };
+    const c = configDePaquete(custom);
+    expect(c.sesiones_por_ip_hora).toBe("7");
+    expect(c.sesiones_simultaneas).toBe("2");
+  });
+
   it("configuración trae los parámetros de las specs; correo yopmail (DEC-30)", () => {
     for (const k of ["iva_pct", "vigencia_dias", "max_resultados_busqueda", "moneda", "max_lineas",
       "max_tarjetas_sugeridas", "max_alternativas_agotado", "voz_paula", "silencio_seg", "duracion_max_min",

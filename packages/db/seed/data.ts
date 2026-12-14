@@ -61,6 +61,9 @@ export function tramosDePaquete(p: PaqueteCargado): Record<string, { cantidadMin
   return out;
 }
 
+/** Límites de sesión de producción cuando el paquete no los declara. */
+export const LIMITES_POR_DEFECTO = { sesiones_por_ip_hora: 60, sesiones_simultaneas: 20 } as const;
+
 /** Parámetros de las specs que viven en la tabla `configuracion` (RN-08.6, RN-08.7). */
 export function configDePaquete(p: PaqueteCargado): Record<string, string> {
   const c = p.config;
@@ -78,6 +81,8 @@ export function configDePaquete(p: PaqueteCargado): Record<string, string> {
     contacto_telefono: c.region.contacto_telefono,
     contacto_correo: c.region.contacto_correo,
     unidades_permitidas: c.catalogo.unidades.join(","),
+    sesiones_por_ip_hora: String(c.limites?.sesiones_por_ip_hora ?? LIMITES_POR_DEFECTO.sesiones_por_ip_hora),
+    sesiones_simultaneas: String(c.limites?.sesiones_simultaneas ?? LIMITES_POR_DEFECTO.sesiones_simultaneas),
     ...c.parametros,
   };
 }
