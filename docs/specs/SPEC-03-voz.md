@@ -54,8 +54,8 @@ Definir cómo habla, escucha y se comporta Paula en una sesión de voz en tiempo
 | `voz_paula` | `Kore` (`SUPUESTO`: se confirma escuchando las voces femeninas disponibles al construir) | tabla `configuracion` |
 | `silencio_seg` | 10 | tabla `configuracion` |
 | `duracion_max_min` | 15 | tabla `configuracion` |
-| `sesiones_por_ip_hora` | 5 | tabla `configuracion` |
-| `sesiones_simultaneas` | 3 | tabla `configuracion` |
+| `sesiones_por_ip_hora` | 60 | tabla `configuracion` |
+| `sesiones_simultaneas` | 20 | tabla `configuracion` |
 | `umbral_voz` | 500 (energía RMS del audio PCM16, 0-32767; debajo se trata como ruido) | tabla `configuracion` (RN-03.21) |
 | `espera_tool_ms` | 1500 | tabla `configuracion` (RN-03.23) |
 | `GEMINI_LIVE_MODEL` | `gemini-3.1-flash-live-preview` | variable de entorno |
