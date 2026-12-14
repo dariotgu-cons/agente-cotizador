@@ -21,7 +21,7 @@ Que el cliente abra, comparta, imprima o descargue en PDF la cotización que arm
 - **RN-05.10** Nunca muestra existencias (RN-06.12) ni datos internos (IDs, transcripción).
 
 **Vigencia**
-- **RN-05.11** Pasada la fecha `vigente_hasta`, el estado se muestra `vencida` con el aviso "Esta cotización venció el AAAA-MM-DD; los precios pueden haber cambiado". Sigue visible y descargable.
+- **RN-05.11** Pasada la fecha `vigente_hasta`, el estado se muestra `vencida`, aunque la cotización estuviera `aceptada` (DEC-50), con el aviso "Esta cotización venció el AAAA-MM-DD; los precios pueden haber cambiado". Sigue visible y descargable.
 
 **Acciones**
 - **RN-05.12** Botón "Descargar PDF": PDF generado en el servidor con el mismo contenido, tamaño carta, nombre de archivo `<folio>.pdf`. Sin navegador headless, para no exceder la memoria del hosting.
@@ -48,7 +48,7 @@ Que el cliente abra, comparta, imprima o descargue en PDF la cotización que arm
 - **CA-05.6** Dado "Descargar PDF", entonces se descarga `COT-2026-NNNN.pdf` en menos de 3 s.
 - **CA-05.7** Dado "Compartir" en un navegador sin Web Share API, entonces el enlace queda copiado.
 - **CA-05.8** Dado el HTML de la página, entonces contiene `noindex` y no contiene existencias, IDs internos ni el correo completo.
-- **CA-05.9** Dado que el operador marca la cotización como `aceptada` en el panel, entonces la página muestra ese estado al recargar.
+- **CA-05.9** Dado que el operador marca la cotización como `aceptada` en el panel, entonces la página muestra ese estado al recargar (mientras no haya pasado `vigente_hasta`, DEC-50).
 
 ## Fuera de alcance
 Aceptar o firmar la cotización en línea, pagar, editarla, varios idiomas. Envío de correos (cotización al cliente, aviso de escalamiento al asesor): segunda fase (DEC-30).

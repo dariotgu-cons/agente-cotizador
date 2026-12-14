@@ -201,7 +201,7 @@ describe("detalle (RN-07.13)", () => {
 });
 
 describe("marcar aceptada (RN-07.14)", () => {
-  it("cambia a aceptada, se puede repetir y no vence después", async () => {
+  it("cambia a aceptada y se puede repetir mientras esté vigente", async () => {
     const { repo, call, reloj } = await setup();
     const { folio } = await cotizarConPaula(repo, { nombre: "Ana" });
     for (let i = 0; i < 2; i++) {
@@ -209,8 +209,21 @@ describe("marcar aceptada (RN-07.14)", () => {
       expect(res.statusCode).toBe(200);
       expect(res.json().cotizacion.estado).toBe("aceptada");
     }
-    reloj.hoy = "2026-12-31"; // ya pasó la vigencia
+    reloj.hoy = "2026-12-28"; // último día vigente
     expect((await call("GET", `/${folio}`)).json().cotizacion.estado).toBe("aceptada");
+  });
+
+  it("DEC-50 una aceptada pasa a vencida tras vigente_hasta, en detalle y filtros", async () => {
+    const { repo, call, reloj } = await setup();
+    const { folio } = await cotizarConPaula(repo, { nombre: "Ana" });
+    await call("PATCH", `/${folio}`, { estado: "aceptada" });
+    reloj.hoy = "2026-12-29";
+    const estados = async (qs: string) =>
+      (await call("GET", qs)).json().cotizaciones.map((c: { estado: string }) => c.estado);
+    expect((await call("GET", `/${folio}`)).json().cotizacion.estado).toBe("vencida");
+    expect(await estados("?estado=vencida")).toEqual(["vencida"]);
+    expect(await estados("?estado=aceptada")).toEqual([]);
+    expect((await call("PATCH", `/${folio}`, { estado: "aceptada" })).statusCode).toBe(422);
   });
 
   it("solo admite aceptada: vencida no se asigna a mano ni se cambian otros campos", async () => {

@@ -5,6 +5,6 @@ import type { EstadoEmitida } from "@paula/db";
 export const hoyElSalvador = (ahora = new Date()) =>
   new Intl.DateTimeFormat("en-CA", { timeZone: "America/El_Salvador" }).format(ahora);
 
-/** `vencida` se deriva de la fecha; una cotización ya aceptada no vence. */
+/** `vencida` se deriva de la fecha, también en las ya aceptadas (DEC-50). */
 export const estadoEfectivo = (c: { estado: EstadoEmitida; vigente_hasta: string | null }, hoy: string): EstadoEmitida =>
-  c.estado === "enviada" && c.vigente_hasta && c.vigente_hasta < hoy ? "vencida" : c.estado;
+  c.vigente_hasta && c.vigente_hasta < hoy ? "vencida" : c.estado;

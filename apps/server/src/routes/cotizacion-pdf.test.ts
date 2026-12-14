@@ -79,6 +79,13 @@ describe("contenido (RN-05.12)", () => {
     expect(t).toContain("$430.02");
   });
 
+  it("DEC-50 una aceptada vencida lleva el estado vencida y el aviso", async () => {
+    const t = textoPdf((await pedir(ejemploA({ estado: "aceptada", vigente_hasta: "2026-12-12" }))).rawPayload);
+    expect(t).toContain("vencida");
+    expect(t).toContain("Esta cotización venció el 2026-12-12; los precios pueden haber cambiado");
+    expect(t).not.toContain("aceptada");
+  });
+
   it("CA-05.4 la línea sujeta a disponibilidad lleva la leyenda y el pie la nota", async () => {
     const c = ejemploA();
     c.lineas[1]!.sujeto_disponibilidad = true;
