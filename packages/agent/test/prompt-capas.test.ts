@@ -13,7 +13,7 @@ describe("prompt en capas (RN-08.9, RN-08.10, CA-08.5)", () => {
     modulos: { plazo_entrega: true },
   });
   it("sin dominio de construcción, no nombra el rubro y conserva las reglas", () => {
-    for (const t of ["construcción", "cemento", "Materiales Horizonte", "grava", "piedrín"]) expect(p).not.toContain(t);
+    for (const t of ["construcción", "cemento", "Materiales Horizonte", "grava", "piedrín", "galones", "galón", "sacos", "bloques", "varilla", "pintura", "metros"]) expect(p).not.toContain(t);
     for (const t of ["NUNCA calcules", "INVENTARIO", "ESCALAMIENTO", "escalar_a_humano"]) expect(p).toContain(t);
   });
   it("usa el nombre del agente, el dominio y los módulos activos", () => {
