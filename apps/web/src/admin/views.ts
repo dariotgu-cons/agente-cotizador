@@ -1,6 +1,6 @@
 // HTML de las pantallas del panel (SPEC-07). Funciones puras: todo texto externo pasa por `esc`.
 import { esc } from "../ui/render.js";
-import { cantidad, dinero, type Filtros, type Movimiento, type Producto, type Tramo } from "./model.js";
+import { cantidad, dinero, region, type Filtros, type Movimiento, type Producto, type Tramo } from "./model.js";
 
 const error = (campo: string) => `<small class="error" data-error="${campo}" role="alert"></small>`;
 
@@ -85,7 +85,7 @@ export function formularioProducto(p: Producto | null, unidades: string[], categ
   return `<form id="form-producto" class="panel campos" novalidate>
 ${p ? "" : campo("sku", "SKU (formato CAT-NNN)", "", 'type="text" placeholder="CEM-001" autocapitalize="characters" maxlength="7"')}
 ${campo("nombre", "Nombre", p?.nombre ?? "", 'type="text" maxlength="160"', "ancho")}
-${campo("precio_base", "Precio base (sin IVA)", p?.precio_base ?? "", decimal)}
+${campo("precio_base", `Precio base (sin ${region.impuesto_nombre})`, p?.precio_base ?? "", decimal)}
 <label>Unidad<select name="unidad">${opciones(lista.map((u): [string, string] => [u, u]), p?.unidad ?? lista[0] ?? "")}</select>${error("unidad")}</label>
 ${campo("categoria", "Categoría", p?.categoria ?? "", 'type="text" list="categorias" maxlength="80"')}
 <datalist id="categorias">${categorias.map((c) => `<option value="${esc(c)}"></option>`).join("")}</datalist>

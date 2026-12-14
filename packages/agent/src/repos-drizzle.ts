@@ -5,6 +5,7 @@ import {
   type Db,
 } from "@paula/db";
 import { z } from "zod";
+import { IMPUESTO_POR_DEFECTO, MONEDA_POR_DEFECTO } from "./monedas.js";
 import { calcularCotizacion, type ReglaPrecio } from "./pricing.js";
 import type { CatalogoRepo, ProductoCatalogo } from "./tools/buscar-productos.js";
 import type { Borrador, CotizacionRepo, LineaGuardada } from "./tools/cotizacion.js";
@@ -83,7 +84,10 @@ export async function crearConversacion(db: Db, ip: string | null = null): Promi
 
 export interface CotizacionRepoOpts {
   iva_pct: string;
-  /** YYYY-MM-DD en America/El_Salvador. */
+  /** Moneda e impuesto de la instancia; se guardan en la cotización al crear el borrador (RN-10.4, RN-10.6). */
+  moneda?: string;
+  impuesto_nombre?: string;
+  /** YYYY-MM-DD en la zona horaria de la instancia (RN-10.7): `fechaEnZona(zona)`. */
   hoy: () => string;
   /** Reglas de precio (p. ej. con caché TTL corto). Por defecto se leen de la base. */
   reglas?: () => Promise<ReglaPrecio[]>;
@@ -150,15 +154,17 @@ export function createCotizacionRepo(db: Db, opts: CotizacionRepoOpts): Cotizaci
       const c = db.$client;
       const conv = c.typed(conversacionId, OID.uuid);
       const monto = (v: string) => c.typed(v, OID.numeric);
+      const moneda = c.typed(opts.moneda ?? MONEDA_POR_DEFECTO, OID.text);
+      const impuesto = c.typed(opts.impuesto_nombre ?? IMPUESTO_POR_DEFECTO, OID.text);
       await c`
         with l as (
           select * from jsonb_to_recordset(${c.typed(filas, OID.text)}::text::jsonb) as x(
             ord int, sku text, nombre text, unidad text, cantidad text, precio_unitario text,
             bruto text, pct text, descuento text, neto text, sujeto boolean)
         ), cot as (
-          insert into cotizaciones (conversacion_id, cliente_id, subtotal_neto, iva, total)
+          insert into cotizaciones (conversacion_id, cliente_id, subtotal_neto, iva, total, moneda, impuesto_nombre)
           values (${conv}, (select cliente_id from conversaciones where id = ${conv}),
-                  ${monto(calc.subtotal_neto)}, ${monto(calc.iva)}, ${monto(calc.total)})
+                  ${monto(calc.subtotal_neto)}, ${monto(calc.iva)}, ${monto(calc.total)}, ${moneda}, ${impuesto})
           on conflict (conversacion_id) do update
             set subtotal_neto = excluded.subtotal_neto, iva = excluded.iva, total = excluded.total
             where cotizaciones.estado = 'borrador'

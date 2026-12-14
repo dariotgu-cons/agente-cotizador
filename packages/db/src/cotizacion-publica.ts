@@ -34,6 +34,9 @@ export interface CotizacionPublica {
   subtotal_neto: string;
   iva: string;
   iva_pct: string | null;
+  /** Moneda e impuesto guardados en la cotización (RN-10.4, RN-10.6). */
+  moneda: string;
+  impuesto_nombre: string;
   total: string;
   lineas: LineaPublica[];
 }
@@ -42,6 +45,8 @@ export interface DatosEmpresa {
   nombre: string;
   telefono: string;
   correo: string;
+  /** IANA, de `configuracion` (RN-10.7). */
+  zona_horaria?: string;
 }
 
 export interface CotizacionPublicaRepo {
@@ -66,6 +71,8 @@ export function createCotizacionPublicaRepo(db: Db): CotizacionPublicaRepo {
           subtotal_neto: cotizaciones.subtotalNeto,
           iva: cotizaciones.iva,
           iva_pct: cotizaciones.ivaPct,
+          moneda: cotizaciones.moneda,
+          impuesto_nombre: cotizaciones.impuestoNombre,
           total: cotizaciones.total,
         })
         .from(cotizaciones)
@@ -108,6 +115,7 @@ export function createCotizacionPublicaRepo(db: Db): CotizacionPublicaRepo {
         nombre: cfg.get("nombre_empresa") || "Materiales Horizonte",
         telefono: cfg.get("contacto_telefono") || "+503 2200-0000",
         correo: cfg.get("contacto_correo") || "ventas.materialeshorizonte@yopmail.com",
+        zona_horaria: cfg.get("zona_horaria") || undefined,
       };
     },
   };

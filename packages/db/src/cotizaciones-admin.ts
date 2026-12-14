@@ -13,6 +13,8 @@ export interface CotizacionAdminResumen {
   cliente: string | null;
   empresa: string | null;
   total: string;
+  /** ISO 4217 guardado en la cotización (RN-10.4). */
+  moneda: string;
   /** El guardado: el vencimiento por fecha lo decide quien consulta. */
   estado: EstadoEmitida;
   vigente_hasta: string | null;
@@ -43,6 +45,8 @@ export interface CotizacionAdminDetalle extends Omit<CotizacionAdminResumen, "su
   subtotal_neto: string;
   iva: string;
   iva_pct: string | null;
+  moneda: string;
+  impuesto_nombre: string;
   token_publico: string;
   lineas: CotizacionAdminLinea[];
   mensajes: MensajeAdmin[];
@@ -64,6 +68,7 @@ const cabecera = {
   total: cotizaciones.total,
   estado: cotizaciones.estado,
   vigente_hasta: cotizaciones.vigenteHasta,
+  moneda: cotizaciones.moneda,
 };
 
 const emitida = <T extends { folio: string | null; fecha: Date | null; estado: string }>(r: T) => ({
@@ -98,6 +103,7 @@ export function createCotizacionesAdminRepo(db: Db): CotizacionesAdminRepo {
           subtotal_neto: cotizaciones.subtotalNeto,
           iva: cotizaciones.iva,
           iva_pct: cotizaciones.ivaPct,
+          impuesto_nombre: cotizaciones.impuestoNombre,
           token_publico: cotizaciones.tokenPublico,
         })
         .from(cotizaciones)

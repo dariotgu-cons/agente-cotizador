@@ -17,12 +17,12 @@ function falso(respuestas: unknown[][][]) {
 describe("consultas del panel de cotizaciones", () => {
   it("la lista excluye borradores y ordena de la más reciente a la más antigua (RN-07.12, RN-04.8)", async () => {
     const { repo, consultas } = falso([
-      [["COT-2026-0001", "2026-12-13 10:00:00+00", "Ana", null, "110.18", "enviada", "2026-12-28", true]],
+      [["COT-2026-0001", "2026-12-13 10:00:00+00", "Ana", null, "110.18", "enviada", "2026-12-28", "USD", true]],
     ]);
     expect(await repo.listar()).toEqual([
       {
         folio: "COT-2026-0001", fecha: "2026-12-13T10:00:00.000Z", cliente: "Ana", empresa: null, total: "110.18",
-        estado: "enviada", vigente_hasta: "2026-12-28", sujeto_disponibilidad: true,
+        estado: "enviada", vigente_hasta: "2026-12-28", moneda: "USD", sujeto_disponibilidad: true,
       },
     ]);
     const { sql, params } = consultas[0]!;

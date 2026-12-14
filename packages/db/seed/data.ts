@@ -26,8 +26,26 @@ const filaSchema = z.object({
 });
 export type ProductoSeed = z.infer<typeof filaSchema>;
 
+/** RN-10.11: redondear(precio × tasa) a 2 decimales, mitad hacia arriba, en enteros (sin flotantes). */
+export function convertirPrecio(precio: string, tasa: string): string {
+  const [pe = "0", pd = ""] = precio.split(".");
+  const [te = "0", td = ""] = tasa.split(".");
+  const centavos = BigInt(pe + pd.padEnd(2, "0").slice(0, 2));
+  const dec = td.padEnd(6, "0").slice(0, 6);
+  const num = centavos * BigInt(te + dec);
+  const escala = 10n ** 6n;
+  const c = (num + escala / 2n) / escala;
+  if (c === 0n) throw new Error(`el precio ${precio} × ${tasa} da 0.00 (RN-10.11)`);
+  const s = c.toString().padStart(3, "0");
+  return `${s.slice(0, -2)}.${s.slice(-2)}`;
+}
+
 export function productosDePaquete(p: PaqueteCargado): ProductoSeed[] {
-  return p.catalogo.map((f) => filaSchema.parse(f.valores));
+  const tasa = p.config.tasa_conversion;
+  return p.catalogo.map((f) => {
+    const fila = filaSchema.parse(f.valores);
+    return tasa ? { ...fila, precio_base: convertirPrecio(fila.precio_base, tasa) } : fila;
+  });
 }
 
 export function loadCatalogo(id = verticalId()): ProductoSeed[] {
@@ -69,6 +87,15 @@ export function verificarVertical(existente: string | undefined, id: string): vo
   if (existente !== undefined && existente !== id) {
     throw new Error(
       `La base ya fue sembrada con el paquete "${existente}"; no se puede sembrar "${id}" (una instancia corre un solo paquete).`,
+    );
+  }
+}
+
+/** RN-10.3: la moneda de una base con cotizaciones no cambia; falla antes de tocar la base. */
+export function verificarMoneda(existente: string | undefined, nueva: string, hayCotizaciones: boolean): void {
+  if (hayCotizaciones && existente !== undefined && existente !== nueva) {
+    throw new Error(
+      `La base ya tiene cotizaciones en ${existente}; no se puede sembrar con ${nueva}. Para otra moneda levanta otra instancia.`,
     );
   }
 }

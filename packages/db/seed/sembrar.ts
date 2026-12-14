@@ -1,9 +1,9 @@
 import { eq, sql } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import type { PaqueteCargado } from "@paula/vertical";
-import { configuracion, productos, reglasPrecio } from "../src/schema.js";
+import { configuracion, cotizaciones, productos, reglasPrecio } from "../src/schema.js";
 import { seedConfiguracion } from "./configuracion.js";
-import { configDePaquete, productosDePaquete, tramosDePaquete, verificarVertical } from "./data.js";
+import { configDePaquete, productosDePaquete, tramosDePaquete, verificarMoneda, verificarVertical } from "./data.js";
 
 /** Siembra el paquete. RN-08.7: si la base tiene otro `vertical`, lanza antes de escribir nada. */
 export async function sembrar(db: PgDatabase<PgQueryResultHKT, any>, paquete: PaqueteCargado) {
@@ -13,6 +13,9 @@ export async function sembrar(db: PgDatabase<PgQueryResultHKT, any>, paquete: Pa
 
   const [previo] = await db.select({ valor: configuracion.valor }).from(configuracion).where(eq(configuracion.clave, "vertical"));
   verificarVertical(previo?.valor, paquete.id);
+  const [monedaPrevia] = await db.select({ valor: configuracion.valor }).from(configuracion).where(eq(configuracion.clave, "moneda"));
+  const [alguna] = await db.select({ id: cotizaciones.id }).from(cotizaciones).limit(1);
+  verificarMoneda(monedaPrevia?.valor, CONFIG.moneda!, alguna !== undefined);
 
   // Idempotente: upsert por sku / (producto, tipo, cantidad_min); configuracion solo agrega claves nuevas.
   for (const p of catalogo) {

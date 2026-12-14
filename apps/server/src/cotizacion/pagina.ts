@@ -160,7 +160,7 @@ export function renderPagina(v: VistaCotizacion, ruta: string): string {
       `<tbody>${v.lineas.map(filaLinea).join("")}</tbody></table>` +
       `<dl><div><dt>Subtotal neto</dt> <dd>${v.subtotal_neto}</dd></div>` +
       `<div><dt>${esc(v.iva_etiqueta)}</dt> <dd>${v.iva}</dd></div>` +
-      `<div class="total"><dt>Total (USD)</dt> <dd>${v.total}</dd></div></dl>` +
+      `<div class="total"><dt>Total (${esc(v.moneda)})</dt> <dd>${v.total}</dd></div></dl>` +
       `<div class="notas">${v.notas.map((n) => `<p>${esc(n)}</p>`).join("")}</div>` +
       '<section class="caja"><h2>Contacto</h2>' +
       `<p><a href="tel:${esc(telefono.replace(/[^\d+]/g, ""))}">${esc(telefono)}</a></p>` +

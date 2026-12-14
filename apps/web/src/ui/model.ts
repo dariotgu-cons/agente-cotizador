@@ -1,6 +1,7 @@
 // Modelo de vista puro (sin DOM): estados, eventos del servidor y formato. SPEC-03 RN-03.4/RN-03.15; SPEC-04 RN-04.10 a RN-04.13.
 
-import { porcentaje } from "../admin/model.js";
+import { formatearDinero } from "../../../../packages/agent/src/monedas.js";
+import { fijarRegion, porcentaje, region } from "../admin/model.js";
 
 export type UiState ="inicio" | "conectando" | "escuchando" | "hablando" | "error" | "fin";
 
@@ -37,12 +38,8 @@ const str = (v: unknown, d = ""): string => (typeof v === "string" ? v : d);
 const rec = (v: unknown): Record<string, unknown> => (v && typeof v === "object" ? (v as Record<string, unknown>) : {});
 
 /** Montos llegan como string decimal del servidor; solo se formatean, nunca se calculan (reglas duras 1 y 2). */
-export function formatMoney(amount: string): string {
-  const m = /^(-?)(\d+)(?:\.(\d+))?$/.exec(amount.trim());
-  if (!m) return amount;
-  const ent = m[2]!.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
-  const dec = ((m[3] ?? "") + "00").slice(0, 2);
-  return `${m[1]}$${ent}.${dec}`;
+export function formatMoney(amount: string, moneda: string = region.moneda): string {
+  return formatearDinero(amount, moneda);
 }
 
 export function formatCantidad(n: number): string {
@@ -73,6 +70,7 @@ export function parseCotizacion(raw: unknown): CotizacionVista {
   const r = rec(raw);
   const t = rec(r.totales);
   const lineas = Array.isArray(r.lineas) ? r.lineas : [];
+  fijarRegion(r); // moneda e impuesto_nombre de la instancia (SPEC-10)
   return {
     lineas: lineas.map((l) => {
       const x = rec(l);

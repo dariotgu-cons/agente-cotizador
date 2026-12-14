@@ -2,7 +2,9 @@
 // Contrato de SPEC-07: errores de validación con 422 y `{ errores: { campo: mensaje } }`.
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { z } from "zod";
-import { cargarConfig, estadoInventario, normalizar } from "@paula/agent";
+import {
+  cargarConfig, estadoInventario, IMPUESTO_POR_DEFECTO, MONEDA_POR_DEFECTO, normalizar, ZONA_HORARIA_POR_DEFECTO,
+} from "@paula/agent";
 import { createProductosAdminRepo, type ProductoAdmin, type Tramo } from "@paula/db";
 import type { AdminContext } from "./index.js";
 
@@ -170,6 +172,16 @@ type ConSku = { Params: { sku: string } };
 export const nombreEmpresa = async (context: AdminContext): Promise<string> =>
   (context.db ? (await cargarConfig(context.db)).nombre_empresa : undefined) ?? "Materiales Horizonte"; // DEC-10
 
+/** Moneda, impuesto y zona horaria de la instancia (SPEC-10); la moneda es de solo lectura en el panel (RN-10.3). */
+export const regionConfig = async (context: AdminContext) => {
+  const cfg = context.db ? await cargarConfig(context.db) : {};
+  return {
+    moneda: cfg.moneda ?? MONEDA_POR_DEFECTO,
+    impuesto_nombre: cfg.impuesto_nombre ?? IMPUESTO_POR_DEFECTO,
+    zona_horaria: cfg.zona_horaria ?? ZONA_HORARIA_POR_DEFECTO,
+  };
+};
+
 export function productosRoutes(context: AdminContext) {
   return async (app: FastifyInstance): Promise<void> => {
     const repo = context.productos ?? (context.db ? createProductosAdminRepo(context.db) : undefined);
@@ -203,7 +215,8 @@ export function productosRoutes(context: AdminContext) {
         )
         .sort((a, b) => a.sku.localeCompare(b.sku));
       const categorias = [...new Set(todos.map((p) => p.categoria))].sort((a, b) => a.localeCompare(b, "es"));
-      return { productos: lista, categorias, unidades, nombre_empresa };
+      const { moneda, impuesto_nombre } = await regionConfig(context);
+      return { productos: lista, categorias, unidades, nombre_empresa, moneda, impuesto_nombre };
     });
 
     app.post("/productos", async (req, reply) => {

@@ -1,6 +1,8 @@
 import {
   pgTable, pgEnum, uuid, text, boolean, numeric, integer, timestamp, date, jsonb, uniqueIndex, index,
 } from "drizzle-orm/pg-core";
+// Relativo (no `@paula/agent`): agent depende de db y crearía un ciclo; monedas.ts no tiene dependencias.
+import { IMPUESTO_POR_DEFECTO, MONEDA_POR_DEFECTO } from "../../agent/src/monedas.js";
 
 const money = (name: string) => numeric(name, { precision: 12, scale: 2 });
 const qty = (name: string) => numeric(name, { precision: 12, scale: 2 });
@@ -86,6 +88,10 @@ export const cotizaciones = pgTable("cotizaciones", {
   iva: money("iva").notNull().default("0"),
   total: money("total").notNull().default("0"),
   ivaPct: numeric("iva_pct", { precision: 5, scale: 4 }),
+  /** ISO 4217 al crear el borrador; no cambia después (RN-10.4). */
+  moneda: text("moneda").notNull().default(MONEDA_POR_DEFECTO),
+  /** IVA, ISV, ITBIS… (RN-10.6). */
+  impuestoNombre: text("impuesto_nombre").notNull().default(IMPUESTO_POR_DEFECTO),
   vigenteHasta: date("vigente_hasta"),
   creadoEn: createdAt(),
   finalizadaEn: timestamp("finalizada_en", { withTimezone: true }),

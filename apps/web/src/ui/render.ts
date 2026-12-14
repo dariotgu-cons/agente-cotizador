@@ -7,6 +7,7 @@ import {
   formatCantidad,
   formatMoney,
 } from "./model.js";
+import { region } from "../admin/model.js";
 
 export function esc(s: string): string {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -21,14 +22,14 @@ function foto(url: string | null, cls: string, marca = "Sin imagen"): string {
   );
 }
 
-/** Tarjetas de productos: imagen, nombre y precio "+ IVA"; sin existencias (RN-04.12). */
+/** Tarjetas de productos: imagen, nombre y precio "+ impuesto"; sin existencias (RN-04.12). */
 export function renderTarjetas(tarjetas: TarjetaVista[]): string {
   return tarjetas
     .map(
       (t) =>
         `<li class="tarjeta" data-sku="${esc(t.sku)}">${foto(t.imagen_url, "tarjeta__img")}` +
         `<span class="tarjeta__nombre">${esc(t.nombre)}</span>` +
-        `<span class="tarjeta__precio">${esc(formatMoney(t.precio_unitario))} + IVA</span></li>`,
+        `<span class="tarjeta__precio">${esc(formatMoney(t.precio_unitario))} + ${esc(region.impuesto_nombre)}</span></li>`,
     )
     .join("");
 }
@@ -74,7 +75,7 @@ export function renderTotales(cot: CotizacionVista): { desglose: string; total: 
   return {
     desglose:
       `<div><dt>Subtotal</dt><dd>${esc(formatMoney(cot.subtotal_neto))}</dd></div>` +
-      `<div><dt>IVA</dt><dd>${esc(formatMoney(cot.iva))}</dd></div>`,
+      `<div><dt>${esc(region.impuesto_nombre)}</dt><dd>${esc(formatMoney(cot.iva))}</dd></div>`,
     total: esc(formatMoney(cot.total)),
   };
 }
@@ -88,6 +89,6 @@ export function renderResumen(cot: CotizacionVista): string {
           `<li><span>${esc(formatCantidad(l.cantidad))} ${esc(l.unidad)} · ${esc(l.nombre)}</span>` +
           `<span>${esc(formatMoney(l.neto))}</span></li>`,
       )
-      .join("") + `<li class="resumen__total"><span>Total con IVA</span><span>${esc(formatMoney(cot.total))}</span></li>`
+      .join("") + `<li class="resumen__total"><span>Total con ${esc(region.impuesto_nombre)}</span><span>${esc(formatMoney(cot.total))}</span></li>`
   );
 }

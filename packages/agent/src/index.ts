@@ -7,3 +7,4 @@ export * from "./text-agent.js";
 export * from "./ttl-cache.js";
 export * from "./imagen-producto.js";
 export { sinImagenes } from "./vista-modelo.js";
+export * from "./monedas.js";
