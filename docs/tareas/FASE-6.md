@@ -14,8 +14,8 @@ Orden: T-6.1 → T-6.2 → (T-6.3, T-6.4, T-6.6 en paralelo) → T-6.5 → T-6.7
 - Archivos: `verticales/construccion/`, `packages/db/seed/data.ts`, `packages/db/seed/seed.ts`
 - Hecho cuando: CA-08.1, CA-08.3 y CA-08.4 pasan; CA-01.8 sigue en verde.
 
-## T-6.3 Prompt en capas y trato configurable
-- Specs: SPEC-08 RN-08.9 a RN-08.11; DEC-53
+## T-6.3 Prompt en capas y trato profesional de tú
+- Specs: SPEC-08 RN-08.9 a RN-08.11; DEC-61
 - Archivos: `packages/agent/src/prompt.ts`, `verticales/construccion/dominio.md`, `apps/server/src/voice/live-runtime.ts`, `packages/agent/src/text-agent.ts`
 - Hecho cuando: CA-08.5 y CA-08.6 pasan y `packages/agent/test/prompt.test.ts` sigue en verde con construcción.
 

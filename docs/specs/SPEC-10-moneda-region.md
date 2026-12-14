@@ -1,6 +1,6 @@
 # SPEC-10 Moneda y región
 
-Estado: BORRADOR
+Estado: APROBADA (2026-12-13)
 
 ## Objetivo
 Que cada instancia de Paula trabaje en la moneda, el impuesto y la zona horaria de su país (por ejemplo, una demo para México en pesos mexicanos con IVA 16 %), sin tocar código y sin que el modelo calcule ni convierta montos (DEC-04, DEC-56).

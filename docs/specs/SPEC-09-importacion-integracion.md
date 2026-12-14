@@ -1,6 +1,6 @@
 # SPEC-09 Importación de catálogo e integración
 
-Estado: BORRADOR
+Estado: APROBADA (2026-12-13)
 
 ## Objetivo
 Que un cliente piloto real cargue su catálogo completo sin teclearlo producto por producto, mantenga existencias (y si quiere, precios) al día desde su sistema y se lleve las cotizaciones finalizadas a su ERP (DEC-55, amplía DEC-20).

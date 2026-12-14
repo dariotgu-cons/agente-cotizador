@@ -13,7 +13,7 @@ Meta: demostrar que una industria nueva sale con un paquete y un despliegue, sin
 
 ## T-7.3 Paquete `compucenter-mx` (DEC-58)
 - Specs: SPEC-08 (estructura, tabla de clientes), SPEC-09 (catálogo base de prueba), SPEC-10 (MXN, IVA 16 %)
-- Archivos: `verticales/compucenter-mx/` a partir de `docs/datos/compucenter-catalogo-base.csv`: los 12 modelos con precios y existencias de prueba marcados como tales, atributos (marca, tipo, páginas por minuto, ciclo diario, conectividad), sinónimos, trato de usted, `dominio.md` (recomendar por volumen diario y tipo de documento; escalar proyectos de digitalización o software) y `guion-ensayo.md` con al menos 8 conversaciones
+- Archivos: `verticales/compucenter-mx/` a partir de `docs/datos/compucenter-catalogo-base.csv`: los 12 modelos con precios y existencias de prueba marcados como tales, atributos (marca, tipo, páginas por minuto, ciclo diario, conectividad), sinónimos, trato de tú profesional (DEC-61), `dominio.md` (recomendar por volumen diario y tipo de documento; escalar proyectos de digitalización o software) y `guion-ensayo.md` con al menos 8 conversaciones
 - Hecho cuando: `pnpm vertical:validar compucenter-mx` pasa, la marca solo aparece en modelos confirmados o validados con el cliente, y el guion corre en `pnpm chat` sin montos inventados ni existencias reveladas.
 
 ## T-7.4 Despliegue de la segunda instancia
