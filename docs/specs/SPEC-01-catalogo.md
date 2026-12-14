@@ -6,10 +6,10 @@ Estado: APROBADA (2026-12-10)
 Definir los productos que Paula puede cotizar y cómo los encuentra cuando el cliente los nombra por voz.
 
 ## Reglas de negocio
-- **RN-01.1** Cada producto tiene un SKU único con formato `CAT-NNN` (ej. `CEM-001`).
+- **RN-01.1** Cada producto tiene un SKU único. En construcción el formato es `CAT-NNN` (ej. `CEM-001`); cada paquete de industria define el suyo en `formato_sku` (SPEC-08 RN-08.3).
 - **RN-01.2** Paula solo ve productos con `activo = true`.
-- **RN-01.3** `precio_base` está en USD, sin IVA, con 2 decimales y es mayor que 0.
-- **RN-01.4** Cada producto tiene una unidad de venta obligatoria (unidad, saco, metro, m², m³, galón, caja).
+- **RN-01.3** `precio_base` está en la moneda de la instancia (USD en construcción, SPEC-10 RN-10.1), sin IVA, con 2 decimales y es mayor que 0.
+- **RN-01.4** Cada producto tiene una unidad de venta obligatoria, de la lista `unidades` del paquete (en construcción: unidad, saco, metro, m², m³, galón, caja).
 - **RN-01.5** Cada producto define `cantidad_minima` (por defecto 1) y `multiplo` (por defecto 1). Si `permite_decimal = false`, la cantidad debe ser entera.
 - **RN-01.6** Cada producto tiene `sinonimos`: las formas en que la gente lo dice en voz (ej. "block" para "Bloque de concreto 15 cm"). Incluyen el vocabulario regional del país donde se implemente (ej. "grava", "piedrín", "ripio" para "Piedra triturada 3/4", o "fierro" para varilla), validado con el operador (RN-03.25); se editan en el panel (DEC-35).
 - **RN-01.7** La búsqueda compara la consulta contra nombre, sinónimos y categoría, sin distinguir mayúsculas ni acentos, y devuelve como máximo `max_resultados_busqueda` productos ordenados por relevancia. Ignora palabras vacías (para, de, la, necesito, quiero…) y, si el hallazgo es por un sinónimo que el nombre oficial no contiene, devuelve `coincidio_sinonimo`: Paula usa el término del cliente, aclara el nombre oficial una sola vez y no inventa equivalencias (DEC-35).
@@ -71,6 +71,9 @@ Salida:
 - **CA-01.7** Dado un cambio de precio en el panel, cuando se busca el producto de nuevo, entonces se ve el precio nuevo.
 - **CA-01.8** Dado el seed, entonces existen 30 productos activos en 5 categorías, ningún SKU repetido y cada uno con imagen.
 - **CA-01.9** Dado un producto sin imagen, entonces se muestra la imagen genérica de su categoría.
+
+## Ampliaciones
+Ficha técnica (`atributos`), códigos alternos, compatibilidad vehicular y plazo de entrega se definen en SPEC-08 (RN-08.14 a RN-08.22).
 
 ## Fuera de alcance
 Varias imágenes por producto, galerías, variantes con atributos combinables, precios por cliente.
