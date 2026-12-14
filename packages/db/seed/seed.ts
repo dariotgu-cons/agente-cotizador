@@ -1,53 +1,19 @@
-import { eq, sql } from "drizzle-orm";
+import { cargarVertical } from "@paula/vertical";
 import { createDb } from "../src/client.js";
-import { productos, reglasPrecio } from "../src/schema.js";
-import { seedConfiguracion } from "./configuracion.js";
-import { loadCatalogo, TRAMOS, CONFIG } from "./data.js";
+import { verticalId } from "./data.js";
+import { sembrar } from "./sembrar.js";
 
 const url = process.env.DATABASE_URL;
 if (!url) throw new Error("DATABASE_URL no definida");
 const { db, sql: pg } = createDb(url);
 
-const catalogo = loadCatalogo();
-
-// Idempotente: upsert por sku / (producto, tipo, cantidad_min); configuracion solo agrega claves nuevas.
-for (const p of catalogo) {
-  const values = {
-    sku: p.sku,
-    nombre: p.nombre,
-    descripcion: p.descripcion,
-    categoria: p.categoria,
-    unidad: p.unidad,
-    precioBase: p.precio_base,
-    cantidadMinima: p.cantidad_minima,
-    multiplo: p.multiplo,
-    permiteDecimal: p.permite_decimal,
-    sinonimos: p.sinonimos,
-    activo: true,
-    imagenUrl: p.imagen_url,
-    existencia: p.existencia,
-    existenciaMinima: p.existencia_minima,
-  };
-  await db.insert(productos).values(values).onConflictDoUpdate({
-    target: productos.sku,
-    set: { ...values, actualizadoEn: sql`now()` },
-  });
+const paquete = cargarVertical(verticalId()); // RN-08.1: si es inválido, se detiene con archivo/fila/campo
+try {
+  const r = await sembrar(db, paquete);
+  console.log(`Seed OK: ${r.productos} productos, ${r.parametros} parámetros`);
+} catch (e) {
+  console.error((e as Error).message);
+  process.exitCode = 1;
+} finally {
+  await pg.end();
 }
-
-for (const [sku, tramos] of Object.entries(TRAMOS)) {
-  const [prod] = await db.select({ id: productos.id }).from(productos).where(eq(productos.sku, sku));
-  if (!prod) throw new Error(`Producto ${sku} no existe`);
-  for (const t of tramos) {
-    await db.insert(reglasPrecio)
-      .values({ productoId: prod.id, tipo: "volumen", cantidadMin: t.cantidadMin, pct: t.pct, activa: true, vigenteDesde: null, vigenteHasta: null })
-      .onConflictDoUpdate({
-        target: [reglasPrecio.productoId, reglasPrecio.tipo, reglasPrecio.cantidadMin],
-        set: { pct: t.pct, activa: true, vigenteDesde: null, vigenteHasta: null },
-      });
-  }
-}
-
-await seedConfiguracion(db, CONFIG);
-
-console.log(`Seed OK: ${catalogo.length} productos, ${Object.keys(CONFIG).length} parámetros`);
-await pg.end();

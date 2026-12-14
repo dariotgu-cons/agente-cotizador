@@ -1,0 +1,36 @@
+{
+  "id": "construccion",
+  "extiende": null,
+  "tasa_conversion": null,
+  "marca": { "nombre_empresa": "Materiales Horizonte", "logo": "imagenes/logo.svg", "color_primario": "#1F5FAD" },
+  "agente": { "nombre": "Paula", "voz": "Kore" },
+  "region": {
+    "pais": "SV", "moneda": "USD", "zona_horaria": "America/El_Salvador",
+    "impuesto": { "nombre": "IVA", "pct": "0.13" },
+    "contacto_telefono": "+503 2200-0000", "contacto_correo": "ventas.materialeshorizonte@yopmail.com"
+  },
+  "catalogo": {
+    "formato_sku": "^[A-Z]{3}-\\d{3}$",
+    "unidades": ["unidad", "saco", "metro", "m²", "m³", "galón", "caja"],
+    "atributos": []
+  },
+  "modulos": { "codigos_alternos": false, "compatibilidad_vehicular": false, "plazo_entrega": false },
+  "parametros": {
+    "vigencia_dias": "15",
+    "max_resultados_busqueda": "5",
+    "max_lineas": "20",
+    "max_tarjetas_sugeridas": "3",
+    "max_alternativas_agotado": "2",
+    "silencio_seg": "10",
+    "duracion_max_min": "15",
+    "sesiones_por_ip_hora": "5",
+    "sesiones_simultaneas": "3",
+    "umbral_voz": "500",
+    "espera_tool_ms": "1500",
+    "sesion_horas": "8",
+    "max_intentos_login": "5",
+    "bloqueo_minutos": "15",
+    "max_imagen_mb": "2"
+  },
+  "textos": { "ejemplo_pedido": "diez sacos de cemento y cincuenta bloques" }
+}
