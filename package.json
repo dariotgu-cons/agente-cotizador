@@ -18,11 +18,15 @@
     "db:seed": "pnpm --filter @paula/db db:seed",
     "typecheck": "pnpm -r typecheck",
     "test": "vitest run --passWithNoTests",
-    "lint": "echo \"lint: pendiente\""
+    "lint": "eslint apps packages scripts"
   },
   "devDependencies": {
+    "@eslint/js": "^9.39.5",
     "@types/node": "^26.0.0",
+    "eslint": "^9.39.5",
+    "globals": "^17.15.0",
     "typescript": "^5.7.0",
+    "typescript-eslint": "^8.75.0",
     "vitest": "^3.0.0"
   }
 }
