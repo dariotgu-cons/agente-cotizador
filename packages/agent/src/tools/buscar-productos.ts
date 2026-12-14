@@ -82,7 +82,7 @@ function tokensSignificativos(q: string): string[] {
 
 /** RN-08.17: sin espacios, guiones ni puntos, en mayúsculas. */
 export function normalizarCodigo(s: string): string {
-  return s.normalize("NFD").replace(/\p{M}/gu, "").replace(/[\s.\-]+/g, "").toUpperCase();
+  return s.normalize("NFD").replace(/\p{M}/gu, "").replace(/[\s.-]+/g, "").toUpperCase();
 }
 
 const CODIGO_MIN = 3;
