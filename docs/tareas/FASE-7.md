@@ -42,3 +42,13 @@ Orden: primero los pendientes de FASE-6 (T-7.6, T-7.7, T-7.8, en paralelo porque
 ## T-7.5 Ensayo de la segunda industria
 - Specs: producto.md (métricas de éxito), `scripts/calidad-voz.ts`
 - Hecho cuando: 3 conversaciones de voz con métricas comparables a construcción (DEC-47) y 9 de 10 cotizaciones de prueba cuadran con el cálculo manual.
+
+## T-7.9 Venta consultiva y comparación (DEC-63)
+- Specs: SPEC-04 RN-04.22, CA-04.22; SPEC-08 RN-08.23, CA-08.13
+- Archivos: `packages/vertical/src/schema.ts`, `packages/agent/src/prompt.ts` (y quien le pasa la configuración), `verticales/compucenter-mx/` (`vertical.json`, `dominio.md`, `guion-ensayo.md`), `verticales/_plantilla/`
+- Hecho cuando: CA-04.22 y CA-08.13 pasan y construcción no cambia de comportamiento.
+
+## T-7.10 Correo por voz (DEC-64)
+- Specs: SPEC-03 RN-03.15, RN-03.16, CA-03.13, CA-03.18; SPEC-04 (tool `pedir_correo`)
+- Archivos: tool `pedir_correo` en `packages/agent`, puente de voz en `apps/server/src/voice/`, interfaz en `apps/web/`, `packages/agent/src/prompt.ts`
+- Hecho cuando: CA-03.13 pasa en ambos casos y CA-03.18 sigue en verde. Depende de T-7.9 (comparten `prompt.ts`).
