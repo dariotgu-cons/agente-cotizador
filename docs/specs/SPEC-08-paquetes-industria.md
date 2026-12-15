@@ -88,6 +88,7 @@ verticales/<id>/
 
 **Módulo `plazo_entrega`** (médico, industrial, repuestos importados)
 - **RN-08.22** `productos.plazo_entrega_dias` (entero, opcional). Si un producto está agotado o la cantidad excede la existencia, la tool devuelve `plazo_entrega_dias` y Paula puede decir "se entrega en unos N días hábiles, sujeto a confirmación del asesor". No cambia precios ni la regla "sujeto a disponibilidad" (RN-06.6).
+- **RN-08.23** `vertical.json` admite `agente.estilo_venta`: `directa` (por defecto) o `consultiva`. `consultiva` suma al núcleo las reglas de RN-04.22 y prevalece sobre `dominio.md` igual que el resto del núcleo (DEC-63).
 
 ## Lo que cada industria suele activar (guía, no regla)
 | | Médico | Repuestos auto | Repuestos industriales | B2B comercial | Escáneres de alto volumen |
@@ -124,6 +125,7 @@ verticales/<id>/
 - **CA-08.10** Dado un producto con código `SKF-6203-2RS`, cuando se busca "skf 6203 2rs", entonces es el primer resultado y trae `coincidio_codigo`.
 - **CA-08.11** Dado un filtro de aceite compatible con Toyota Hilux 2015–2020, cuando se busca con vehículo Hilux 2018, entonces `compatible` es `si`; con 2012, `no`; sin compatibilidades cargadas, `sin_dato`.
 - **CA-08.12** Dado un producto agotado con `plazo_entrega_dias = 10`, entonces `agregar_item` devuelve el plazo y la línea queda "sujeto a disponibilidad".
+- **CA-08.13** Dado un paquete sin `estilo_venta`, entonces el prompt es igual al de `directa`; con `consultiva`, incluye las reglas de RN-04.22; otro valor es rechazado por el validador.
 
 ## Fuera de alcance
 Multiempresa en una misma instancia, editar el paquete desde el panel, varios idiomas, listas de precio por cliente (pendiente de P-08.1), segundo proveedor de voz implementado.

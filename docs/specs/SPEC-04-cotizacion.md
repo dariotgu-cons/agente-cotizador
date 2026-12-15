@@ -17,6 +17,7 @@ Definir las tools con las que Paula arma la cotización, sus validaciones, y lo 
 - **RN-04.8** Un borrador sin finalizar al cerrar la sesión queda en estado `borrador` y no aparece en la lista del panel (RN-07.12).
 - **RN-04.16** Paula pregunta la cantidad solo cuando el producto está definido: el cliente nombró algo que coincide con un único producto, o eligió uno de los sugeridos. Si la petición es genérica ("cemento", "pintura") y hay varias coincidencias, Paula menciona hasta 3 opciones y pregunta cuál necesita, sin preguntar cantidad. La pregunta de cantidad usa la unidad del producto (sacos, metros, galones) (DEC-27, RN-01.9).
 - **RN-04.17** Si el cliente ya dio producto exacto y cantidad ("20 sacos de cemento gris"), en la misma frase o en varias, Paula lo agrega directo, sin preguntar cuál ni cuántos (RN-04.2).
+- **RN-04.22** Con `estilo_venta = consultiva` (RN-08.23): si el cliente no sabe qué necesita, Paula pregunta por su necesidad antes de ofrecer productos, y no abre la conversación preguntando qué quiere cotizar. Si el cliente quiere comparar o pregunta por opciones, Paula las compara sin llamar `agregar_item` y agrega solo cuando el cliente elige. Si el cliente pide de forma clara un producto exacto con cantidad, aplica RN-04.2 (DEC-63).
 
 - **RN-04.18** Antes de `finalizar_cotizacion`, Paula hace una única revisión final: todas las líneas (producto y cantidad, sin montos por producto) y el total con IVA incluido, y pregunta "¿la confirmamos?". La pantalla muestra el resumen, con montos, y el botón "Confirmar cotización" (DEC-37, DEC-46).
 - **RN-04.18a** La cotización solo se finaliza con un "sí" del cliente o con el botón "Confirmar cotización". Si el cliente dice "no" o "cambiar", vuelve a la edición y no se finaliza. Tras un cambio posterior a la revisión, Paula dice solo lo que cambió y el total, vuelve a preguntar "¿la confirmamos?" y no relee las demás líneas (DEC-46).
@@ -55,7 +56,7 @@ Definir las tools con las que Paula arma la cotización, sus validaciones, y lo 
 | `actualizar_item` | `sku`, `cantidad` (0 = quitar), `aceptar_sujeto_disponibilidad?` | `actualizado`, `motivo?`, `totales` |
 | `ver_cotizacion` | — | `lineas`, `totales` |
 | `registrar_cliente` | `nombre`, `empresa?` | `cliente_id` |
-| `pedir_correo` | `motivo` (`cotizacion` \| `escalamiento`) | Abre el campo en pantalla (RN-03.15); devuelve `correo` cuando el cliente lo escribe, o `omitido` |
+| `pedir_correo` | `motivo` (`cotizacion` \| `escalamiento`), `correo?` (el dictado) | Con `correo` válido lo guarda y lo muestra en pantalla; sin él o si es inválido abre el campo (RN-03.15); devuelve `correo` o `omitido` |
 | `finalizar_cotizacion` | — | `folio`, `total`, `url` |
 | `escalar_a_humano` | `motivo` | `escalada: true` |
 
@@ -100,6 +101,7 @@ Definir las tools con las que Paula arma la cotización, sus validaciones, y lo 
 - **CA-04.19** Dado un cambio o la revisión final, sin que el cliente pida precios, entonces Paula no dice precios unitarios ni montos por producto.
 - **CA-04.20** Dado un "no" en la revisión y un cambio, entonces Paula dice solo lo que cambió y el total, sin releer las demás líneas.
 - **CA-04.21** Dada una cotización finalizada, entonces Paula solo dice que el enlace está en pantalla y se despide.
+- **CA-04.22** Dado `estilo_venta = consultiva` y un cliente que pide comparar dos o más productos, entonces Paula los compara y la cotización no cambia hasta que el cliente elige.
 
 ## Fuera de alcance
 Editar la cotización tocando la pantalla, varias cotizaciones por conversación, enviar la cotización por correo automáticamente, firma o aceptación del cliente en línea.

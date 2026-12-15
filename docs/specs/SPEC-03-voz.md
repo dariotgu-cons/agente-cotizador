@@ -29,10 +29,10 @@ Definir cómo habla, escucha y se comporta Paula en una sesión de voz en tiempo
 
 **Datos del cliente**
 - **RN-03.14** Antes de finalizar, Paula pide el nombre del contacto (obligatorio) y pregunta una sola vez por empresa y correo (opcionales, DEC-11).
-- **RN-03.15** El correo no se dicta: cuando Paula lo pide, aparece en pantalla un campo para escribirlo, con validación de formato. Paula confirma en voz cuando se recibe (DEC-25).
+- **RN-03.15** El cliente puede dictar el correo o escribirlo (DEC-64). Si se entendió y tiene formato válido, se guarda, Paula lo confirma en voz y la pantalla lo muestra con un botón "Corregir" que abre el campo. Si no se entendió, el formato es inválido o el cliente prefiere escribirlo, aparece el campo con validación de formato.
 
 **Escalamiento**
-- **RN-03.16** Paula pasa el caso a un asesor (`escalar_a_humano`) si el cliente pide descuento (RN-02.8), pide hablar con una persona, o Paula falla 2 veces seguidas en entender lo mismo. El cliente puede pedirlo con la voz, por escrito o con el botón "Hablar con una asesora" (RN-03.26). Para escalar pide un correo (escrito, RN-03.15), guarda el motivo y dice que un asesor te escribirá.
+- **RN-03.16** Paula pasa el caso a un asesor (`escalar_a_humano`) si el cliente pide descuento (RN-02.8), pide hablar con una persona, o Paula falla 2 veces seguidas en entender lo mismo. El cliente puede pedirlo con la voz, por escrito o con el botón "Hablar con una asesora" (RN-03.26). Para escalar pide un correo (dictado o escrito, RN-03.15), guarda el motivo y dice que un asesor te escribirá.
 
 **Errores**
 - **RN-03.17** Micrófono denegado: la página explica cómo habilitarlo en el navegador del celular y la conversación sigue por texto (RN-03.24).
@@ -87,7 +87,7 @@ Definir cómo habla, escucha y se comporta Paula en una sesión de voz en tiempo
 - **CA-03.10** Dada una sesión terminada, entonces `mensajes` tiene la transcripción completa de ambos lados y las tools llamadas, en orden.
 - **CA-03.11** Dadas 10 cotizaciones de prueba de 3 productos, entonces la mediana de latencia de respuesta es menor a 1.5 s y la mediana de duración menor a 3 min.
 - **CA-03.12** Dadas 10 conversaciones de prueba, entonces Paula siempre tutea y nunca usa "usted", "vos" ni formas de voseo.
-- **CA-03.13** Dado que Paula pide el correo, entonces aparece el campo en pantalla; un correo sin "@" se rechaza y uno válido queda guardado en el cliente.
+- **CA-03.13** Dado que Paula pide el correo y el cliente dicta uno válido, entonces queda guardado en el cliente sin abrir el campo y la pantalla lo muestra con "Corregir"; dado uno dictado sin "@" o no entendido, entonces aparece el campo, que rechaza un correo sin "@".
 
 - **CA-03.14** Dada una sesión nueva, entonces el micrófono está activo y no hay casilla ni botón de "presionar para hablar"; al tocar el botón de micrófono no se envía audio y al tocarlo otra vez se reactiva sin pedir permiso de nuevo.
 - **CA-03.15** Dado ruido de máquina sin palabras con el micrófono activo, entonces Paula no responde ni se interrumpe; dado que una tool tarda más de 1.5 s, entonces Paula dice una frase de espera y suena el tono de procesando.
