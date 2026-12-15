@@ -59,6 +59,7 @@ html, body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.4
 .resumen li { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
 .resumen li > span:last-child { white-space: nowrap; }
 .resumen .resumen__total { font-weight: 700; border-bottom: 0; }
+.correo__dato { margin: 0; overflow-wrap: anywhere; }
 .correo__error { margin: 0; color: #b42318; font-size: .9rem; }
 
 /* Área de imagen (RN-04.20): alto fijo según la pantalla, no según el contenido, para que nada salte */

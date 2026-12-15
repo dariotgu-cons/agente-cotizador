@@ -49,6 +49,9 @@ const el = {
   formCorreo: $<HTMLFormElement>("form-correo"),
   correo: $<HTMLInputElement>("correo"),
   correoError: $("correo-error"),
+  correoVisto: $("correo-guardado"),
+  correoValor: $("correo-valor"),
+  corregir: $("btn-corregir"),
   tarjetas: $("tarjetas"),
   total: $("total"),
   vacia: $("vacia"),
@@ -120,6 +123,7 @@ function setEstado(s: UiState, mensaje?: string): void {
   el.terminar.hidden = !activo;
   el.reintentar.hidden = s !== "error";
   if (!activo) el.formCorreo.hidden = true;
+  el.corregir.hidden = !activo;
   if (s === "fin" || s === "error") el.ayudaMic.hidden = true;
   el.mensaje.hidden = !mensaje;
   el.mensaje.textContent = mensaje ?? "";
@@ -177,7 +181,16 @@ function onEvent(e: ServerEvent): void {
       resalteTimer = setTimeout(() => pintarCotizacion(new Set()), RESALTE_MS);
       break;
     }
+    case "correo_guardado":
+      if (typeof e.correo !== "string") break;
+      correoGuardado = e.correo;
+      el.correoValor.textContent = e.correo;
+      el.formCorreo.hidden = true;
+      el.correoVisto.hidden = false;
+      el.correoVisto.scrollIntoView({ block: "nearest" });
+      break;
     case "pedir_correo":
+      el.correoVisto.hidden = true;
       el.formCorreo.hidden = false;
       el.formCorreo.scrollIntoView({ block: "nearest" });
       el.correo.focus();
@@ -231,6 +244,8 @@ function limpiarPantalla(): void {
   el.formCorreo.hidden = true;
   el.correo.value = "";
   el.correoError.hidden = true;
+  el.correoVisto.hidden = true;
+  el.correoValor.textContent = "";
   el.texto.value = "";
   el.vacia.hidden = false;
   el.lineas.innerHTML = "";
@@ -342,11 +357,15 @@ el.formCorreo.addEventListener("submit", (ev) => {
     return;
   }
   el.correoError.hidden = true;
-  correoGuardado = valor;
   client?.sendCorreo(valor);
-  el.formCorreo.hidden = true;
+  el.formCorreo.hidden = true; // el servidor lo devuelve como correo_guardado
 });
-void correoGuardado;
+el.corregir.addEventListener("click", () => {
+  el.correo.value = correoGuardado ?? "";
+  el.correoVisto.hidden = true;
+  el.formCorreo.hidden = false;
+  el.correo.focus();
+});
 // una imagen que no carga deja a la vista su marcador (RN-04.21); "error" no burbujea, de ahí la captura
 document.addEventListener(
   "error",

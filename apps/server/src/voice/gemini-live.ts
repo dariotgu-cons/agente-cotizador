@@ -23,6 +23,8 @@ export interface SessionDeps {
   /** Estado actual de la cotización, calculado en servidor (nunca por el modelo). */
   ver: () => Promise<unknown>;
   guardar: (m: MensajeGuardado) => Promise<void>;
+  /** "Corregir" en pantalla, sin tool en espera: valida y guarda; null si no es válido (RN-03.15). */
+  guardarCorreo: (correo: string) => Promise<string | null>;
 }
 
 export interface BridgeOptions {
@@ -394,9 +396,16 @@ export function createGeminiLiveBridgeFactory(opts: BridgeOptions): BridgeFactor
         const lineas = (cotizacion as { lineas?: unknown[] } | null)?.lineas ?? [];
         const confirmar = name === "ver_cotizacion" && clienteRegistrado && lineas.length > 0 && !o.folio;
         send({ type: "cotizacion_actualizada", cotizacion, ...(confirmar ? { confirmar } : {}) });
+      } else if (name === "pedir_correo" && typeof o.correo === "string") {
+        send({ type: "correo_guardado", correo: o.correo });
       } else if (name === "finalizar_cotizacion" && o.finalizada === true && typeof o.url === "string") {
         send({ type: "cotizacion_finalizada", url: o.url });
       }
+    }
+
+    async function corregirCorreo(correo: string): Promise<void> {
+      const guardado = await deps?.guardarCorreo(correo);
+      send(guardado ? { type: "correo_guardado", correo: guardado } : { type: "pedir_correo" });
     }
 
     async function atenderTools(calls: NonNullable<LiveMessage["toolCall"]>["functionCalls"]): Promise<void> {
@@ -410,6 +419,12 @@ export function createGeminiLiveBridgeFactory(opts: BridgeOptions): BridgeFactor
       try {
         for (const fc of calls ?? []) {
           const name = fc.name ?? "";
+          // Un pedir_correo nuevo reemplaza al que siga esperando el campo (p. ej. el cliente lo dictó):
+          // si no, esa espera dejaría retenido lo que se escriba.
+          if (name === "pedir_correo") {
+            correoPendiente?.(null);
+            correoPendiente = null;
+          }
           const salida = await medir(`tool ${name}`, () => deps!.ejecutar(name, fc.args ?? {}));
           void guardar({ rol: "tool", tool: name, datos: { args: fc.args, salida } });
           if (name === "finalizar_cotizacion" && (salida as { finalizada?: unknown } | null)?.finalizada === true) {
@@ -587,7 +602,8 @@ export function createGeminiLiveBridgeFactory(opts: BridgeOptions): BridgeFactor
         } else if (msg.type === "correo") {
           const r = correoPendiente;
           correoPendiente = null;
-          r?.(msg.correo);
+          if (r) r(msg.correo);
+          else void corregirCorreo(msg.correo).catch(() => send({ type: "error", message: "error_interno" }));
         } else if (msg.type === "audio_stats") {
           const { type: _type, ...stats } = msg;
           console.log(`[voz] reproductor ${JSON.stringify(stats)}`);

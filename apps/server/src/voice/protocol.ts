@@ -37,6 +37,8 @@ export type ServerMessage =
   // `confirmar`: la pantalla muestra el resumen con "Confirmar cotización" (RN-04.18).
   | { type: "cotizacion_actualizada"; cotizacion: unknown; confirmar?: boolean }
   | { type: "pedir_correo" }
+  // Correo ya guardado, dictado o escrito: la pantalla lo muestra con "Corregir" (RN-03.15).
+  | { type: "correo_guardado"; correo: string }
   | { type: "cotizacion_finalizada"; url: string }
   | { type: "error"; message: string }
   | { type: "fin"; motivo: string };

@@ -41,6 +41,8 @@ function setup(
   over: {
     ejecutar?: (n: string, a: unknown) => Promise<unknown>;
     connectFails?: number;
+    guardados?: string[];
+    onSolicitar?: (pide: () => Promise<string | null>) => void;
     limits?: Partial<VoiceLimits>;
     /** Por defecto 0: las pruebas empiezan con el saludo ya sonado. */
     saludoMaxMs?: number;
@@ -60,7 +62,12 @@ function setup(
       links.push({ link, cb, handle });
       return link;
     },
-    createDeps: async ({ solicitarCorreo }) => ({
+    createDeps: async ({ solicitarCorreo }) => (over.onSolicitar?.(() => solicitarCorreo("cotizacion")), {
+      guardarCorreo: async (c) => {
+        if (!c.includes("@")) return null;
+        over.guardados?.push(c);
+        return c;
+      },
       ejecutar:
         over.ejecutar ??
         (async (name) => {
@@ -178,6 +185,48 @@ describe("puente Gemini Live", () => {
     await tick();
     expect(s.links[0]!.link.responses).toHaveLength(1);
     expect(JSON.stringify(s.links[0]!.link.responses[0])).toContain("ana@yopmail.com");
+  });
+
+  const pedir = (s: ReturnType<typeof setup>, id: string, args: Record<string, unknown> = {}) =>
+    s.msg({ toolCall: { functionCalls: [{ id, name: "pedir_correo", args: { motivo: "cotizacion", ...args } }] } });
+
+  it("CA-03.13: el correo que guarda la tool se muestra en pantalla", async () => {
+    const s = setup({ ejecutar: async () => ({ correo: "ana@yopmail.com" }) });
+    await tick();
+    pedir(s, "p", { correo: "ana@yopmail.com" });
+    await tick();
+    expect(s.sent).toContainEqual({ type: "correo_guardado", correo: "ana@yopmail.com" });
+    expect(s.sent.some((m) => m.type === "pedir_correo")).toBe(false);
+  });
+
+  it("RN-03.15: 'Corregir' guarda el correo aunque ninguna tool lo espere", async () => {
+    const guardados: string[] = [];
+    const s = setup({ guardados });
+    await tick();
+    await s.bridge.onClientMessage({ type: "correo", correo: "luis@yopmail.com" });
+    await tick();
+    expect(guardados).toEqual(["luis@yopmail.com"]);
+    expect(s.sent).toContainEqual({ type: "correo_guardado", correo: "luis@yopmail.com" });
+    await s.bridge.onClientMessage({ type: "correo", correo: "malo" });
+    await tick();
+    expect(guardados).toHaveLength(1);
+    expect(s.sent).toContainEqual({ type: "pedir_correo" });
+  });
+
+  it("dictarlo con el campo abierto libera la espera anterior y lo escrito sigue llegando", async () => {
+    let pide!: () => Promise<string | null>;
+    const s = setup({
+      onSolicitar: (f) => (pide = f),
+      ejecutar: async (_n, a) => ({ correo: (a as { correo?: string }).correo ?? (await pide()) }),
+    });
+    await tick();
+    pedir(s, "1");
+    await tick();
+    pedir(s, "2", { correo: "ana@yopmail.com" });
+    await tick();
+    await s.bridge.onClientMessage({ type: "texto", texto: "hola" });
+    await tick();
+    expect(s.links[0]!.link.userTexts).toContain("hola");
   });
 
   it("CA-03.6 / RN-03.12: goAway reconecta con el handle sin avisar al cliente", async () => {
@@ -594,6 +643,7 @@ describe("confirmación en pantalla (RN-04.18)", () => {
         ejecutar: async (n) => (n === "registrar_cliente" ? { cliente_id: "c1" } : ver),
         ver: async () => cotizacion,
         guardar: async () => {},
+        guardarCorreo: async () => null,
       }),
     })({ sessionId: "s", send: (m) => sent.push(m) });
     await tick();
@@ -632,7 +682,7 @@ describe("latencia de respuesta (T-2.6, CA-03.11)", () => {
         cb = c;
         return new FakeLink();
       },
-      createDeps: async () => ({ ejecutar: async () => ({}), ver: async () => ({}), guardar: async () => {} }),
+      createDeps: async () => ({ ejecutar: async () => ({}), ver: async () => ({}), guardar: async () => {}, guardarCorreo: async () => null }),
       onMetrics: (r) => void registros.push(r.latencias_ms),
       timing: (e) => void (e.startsWith("ultima voz") && etapas.push(e)),
     })({ sessionId: "s1", send: () => {}, close: () => {} });

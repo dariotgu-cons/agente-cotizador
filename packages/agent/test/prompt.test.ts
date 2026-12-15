@@ -20,6 +20,15 @@ describe("alias regionales (RN-01.6)", () => {
   });
 });
 
+describe("correo por voz (RN-03.15, RN-03.16, DEC-64)", () => {
+  it("manda pasar el dictado a pedir_correo y abrir el campo si no se entendió", () => {
+    expect(prompt).not.toContain("El correo no se dicta");
+    for (const t of ["pedir_correo con el parámetro correo", "arroba", "pedir_correo sin el parámetro correo", '"Quiero hablar con una asesora"']) {
+      expect(prompt).toContain(t);
+    }
+  });
+});
+
 describe("tools del agente de texto", () => {
   it("declara las 8 tools", () => {
     expect(functionDeclarations()).toHaveLength(8);

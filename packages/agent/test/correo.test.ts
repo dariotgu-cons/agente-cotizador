@@ -29,6 +29,28 @@ describe("pedir_correo valida formato (DEC-11, DEC-30)", () => {
   });
 });
 
+describe("CA-03.13 correo dictado (RN-03.15, DEC-64)", () => {
+  function espiado(escrito: string | null = null) {
+    const d = depsCon(escrito);
+    let campos = 0;
+    d.deps.solicitarCorreo = async () => (campos++, escrito);
+    return { ...d, campos: () => campos };
+  }
+
+  it("uno válido se guarda sin abrir el campo", async () => {
+    const { deps, guardados, campos } = espiado();
+    expect(await pedirCorreo(deps, { motivo: "cotizacion", correo: "ana@yopmail.com" })).toEqual({ correo: "ana@yopmail.com" });
+    expect(guardados).toEqual(["ana@yopmail.com"]);
+    expect(campos()).toBe(0);
+  });
+  it.each(["anayopmail.com", "", undefined])("sin '@' o no entendido (%s) abre el campo", async (correo) => {
+    const { deps, guardados, campos } = espiado("luis@yopmail.com");
+    expect(await pedirCorreo(deps, { motivo: "cotizacion", correo })).toEqual({ correo: "luis@yopmail.com" });
+    expect(guardados).toEqual(["luis@yopmail.com"]);
+    expect(campos()).toBe(1);
+  });
+});
+
 describe("chat: leerCorreoValido", () => {
   const secuencia = (xs: string[]) => async () => xs.shift() ?? "";
   it("vuelve a pedir si es inválido", async () => {

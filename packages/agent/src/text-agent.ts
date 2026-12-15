@@ -40,7 +40,7 @@ export const TOOLS: Record<string, ToolDef> = {
     run: (d, a) => registrarCliente(d, a),
   },
   pedir_correo: {
-    description: "Abre el campo para que el cliente escriba su correo. Nunca dictes el correo.",
+    description: "Guarda el correo del cliente. Si lo dictó, pásalo en correo y queda en pantalla con un botón Corregir; sin correo (o si es inválido) abre el campo para que lo escriba.",
     schema: pedirCorreoInput,
     run: (d, a) => pedirCorreo(d, a),
   },
