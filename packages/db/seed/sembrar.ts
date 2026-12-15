@@ -34,6 +34,9 @@ export async function sembrar(db: PgDatabase<PgQueryResultHKT, any>, paquete: Pa
       imagenUrl: p.imagen_url,
       existencia: p.existencia,
       existenciaMinima: p.existencia_minima,
+      ...(p.atributos ? { atributos: p.atributos } : {}),
+      ...(p.codigos ? { codigos: p.codigos } : {}),
+      ...(p.plazo_entrega_dias !== undefined ? { plazoEntregaDias: p.plazo_entrega_dias } : {}),
     };
     await db.insert(productos).values(values).onConflictDoUpdate({
       target: productos.sku,

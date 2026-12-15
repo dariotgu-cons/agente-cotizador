@@ -1,0 +1,40 @@
+{
+  "id": "compucenter-mx",
+  "extiende": null,
+  "tasa_conversion": null,
+  "marca": { "nombre_empresa": "Compucenter de México", "logo": "imagenes/logo.svg", "color_primario": "#0B5C8C" },
+  "agente": { "nombre": "Paula", "voz": "Kore" },
+  "region": {
+    "pais": "MX", "moneda": "MXN", "zona_horaria": "America/Mexico_City",
+    "impuesto": { "nombre": "IVA", "pct": "0.16" },
+    "contacto_telefono": "+52 55 0000 0000", "contacto_correo": "ventas.compucentermexico@yopmail.com"
+  },
+  "catalogo": {
+    "formato_sku": "^[A-Z0-9-]{2,20}$",
+    "unidades": ["unidad"],
+    "atributos": [
+      { "clave": "marca", "etiqueta": "Marca", "tipo": "texto", "buscable": true, "para_modelo": true },
+      { "clave": "tipo", "etiqueta": "Tipo", "tipo": "texto", "buscable": true, "para_modelo": true },
+      { "clave": "paginas_por_minuto", "etiqueta": "Páginas por minuto", "tipo": "numero", "buscable": false, "para_modelo": true },
+      { "clave": "ciclo_diario", "etiqueta": "Ciclo diario (hojas)", "tipo": "numero", "buscable": false, "para_modelo": true },
+      { "clave": "conectividad", "etiqueta": "Conectividad", "tipo": "texto", "buscable": true, "para_modelo": true }
+    ]
+  },
+  "modulos": { "codigos_alternos": true, "compatibilidad_vehicular": false, "plazo_entrega": true },
+  "parametros": {
+    "vigencia_dias": "15",
+    "max_resultados_busqueda": "12",
+    "max_lineas": "20",
+    "max_tarjetas_sugeridas": "3",
+    "max_alternativas_agotado": "2",
+    "silencio_seg": "10",
+    "duracion_max_min": "15",
+    "umbral_voz": "500",
+    "espera_tool_ms": "1500",
+    "sesion_horas": "8",
+    "max_intentos_login": "5",
+    "bloqueo_minutos": "15",
+    "max_imagen_mb": "2"
+  },
+  "textos": { "ejemplo_pedido": "dos escáneres para digitalizar unos mil documentos al día" }
+}

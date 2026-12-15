@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" role="img" aria-label="Escáner">
+  <rect width="400" height="400" fill="#e8ebee"/>
+  <g fill="#4a5563"><path d="M150 90h100v90H150z" fill="#9ca3af"/><rect x="90" y="165" width="220" height="100" rx="16"/><path d="M120 195h160" stroke="#e8ebee" stroke-width="10"/></g>
+  <text x="200" y="345" text-anchor="middle" font-family="system-ui, sans-serif" font-size="30" fill="#374151">Escáner</text>
+</svg>
