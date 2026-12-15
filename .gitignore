@@ -1,7 +1,9 @@
 node_modules
 dist
 .env
-.env.local
+.env.*
+!.env.example
+_entorno/
 *.log
 *.wav
 .DS_Store
