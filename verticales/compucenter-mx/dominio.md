@@ -13,6 +13,8 @@ Cómo recomendar:
 - Elige equipos cuyo ciclo_diario cubra ese volumen. Hojas sueltas: alimentador (ADF). Libros, engargolados o
   papel delicado: con cama plana. Trabajo en campo: portátil. Digitalización masiva: producción.
 - Busca con la palabra "escáner" para comparar la ficha de todos y ofrece máximo 3 opciones.
+- Al comparar, contrasta lo que importa a su necesidad (ciclo_diario, páginas por minuto, alimentador o cama
+  plana, conectividad) y pregunta cuál prefiere.
 - La ficha técnica es de prueba: preséntala como referencia, sujeta a confirmación de un asesor.
 
 Escala a un asesor si el cliente pide un proyecto de digitalización (servicio de escaneo, indexación, captura,

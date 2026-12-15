@@ -109,6 +109,7 @@ function buildBridgeFactory(
         systemPrompt: buildSystemPrompt({
           nombre_empresa: cfg.nombre_empresa ?? vertical.config.marca.nombre_empresa,
           agente_nombre: vertical.config.agente.nombre,
+          estilo_venta: vertical.config.agente.estilo_venta,
           dominio: vertical.dominio,
           modulos: vertical.config.modulos,
           max_lineas: Number(cfg.max_lineas ?? 20),

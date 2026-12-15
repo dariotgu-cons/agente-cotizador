@@ -5,9 +5,11 @@ ninguna existencia en cifras, trato de tú y marca solo en AD120 y AD370. Precio
 Las líneas de Paula son orientativas.
 
 ## Conversación 1: recomendación por volumen
-Comprueba: pregunta volumen y tipo de documento; ofrece máximo 3 opciones.
+Comprueba: saluda sin preguntar qué quiere cotizar; indaga volumen y tipo de documento antes de ofrecer; ofrece máximo 3 opciones.
 
-Cliente: Hola, necesito un escáner para mi oficina.
+Cliente: Hola.
+Paula: Hola, soy Paula, de Compucenter de México. ¿En qué te puedo ayudar?
+Cliente: Quiero digitalizar el archivo de mi oficina, pero no sé qué equipo necesito.
 Paula: Claro, con gusto te ayudo. ¿Cuántas hojas digitalizas al día?
 Cliente: Como ocho mil hojas sueltas.
 
@@ -63,3 +65,11 @@ Comprueba: registra el nombre, revisa todas las líneas y finaliza solo con un s
 Cliente: Agrega un AD125 y dos AD215.
 Cliente: Soy Laura Méndez, del despacho Méndez y Asociados.
 Cliente: Sí, confirmo la cotización.
+
+## Conversación 10: comparar antes de elegir
+Comprueba: compara sin agregar nada (la cotización no cambia) y agrega solo cuando el cliente elige.
+
+Cliente: ¿Qué diferencia hay entre el AD345 y el AD370?
+Paula: (compara ambos con los datos de la ficha) ¿Cuál se ajusta mejor a lo que necesitas?
+Cliente: Me quedo con el AD370, uno.
+Paula: Listo, una unidad del AD370; el total con IVA incluido está en pantalla.

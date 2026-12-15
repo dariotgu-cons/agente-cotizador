@@ -45,3 +45,19 @@ describe("módulo codigos_alternos (RN-08.18)", () => {
     expect(buildSystemPrompt({ ...base, nombre_empresa: "X" })).not.toContain("Prefiero escribir");
   });
 });
+
+describe("estilo de venta (RN-04.22, RN-08.23, CA-04.22, CA-08.13)", () => {
+  const c = { ...base, nombre_empresa: "X", dominio: "Rubro de prueba." };
+  const directa = buildSystemPrompt({ ...c, estilo_venta: "directa" });
+  const consultiva = buildSystemPrompt({ ...c, estilo_venta: "consultiva" });
+  it("sin estilo_venta el prompt es igual al de directa, sin reglas consultivas", () => {
+    expect(buildSystemPrompt(c)).toBe(directa);
+    expect(directa).not.toContain("VENTA CONSULTIVA");
+  });
+  it("consultiva indaga, no abre preguntando qué cotizar y compara sin agregar", () => {
+    for (const t of ["VENTA CONSULTIVA", "pregunta por su necesidad antes de ofrecer productos", "qué quiere cotizar", "SIN llamar agregar_item", "solo cuando el cliente elige", "producto exacto con cantidad"]) expect(consultiva).toContain(t);
+  });
+  it("las reglas van en el núcleo, antes del dominio", () => {
+    expect(consultiva.indexOf("VENTA CONSULTIVA")).toBeLessThan(consultiva.indexOf("DOMINIO (RN-08.9)"));
+  });
+});

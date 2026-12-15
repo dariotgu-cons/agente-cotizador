@@ -3,7 +3,7 @@
   "extiende": null,
   "tasa_conversion": null,
   "marca": { "nombre_empresa": "Empresa Ejemplo", "logo": "imagenes/logo.svg", "color_primario": "#1F5FAD" },
-  "agente": { "nombre": "Ana", "voz": "Kore" },
+  "agente": { "nombre": "Ana", "voz": "Kore", "estilo_venta": "directa" },
   "region": {
     "pais": "MX", "moneda": "MXN", "zona_horaria": "America/Mexico_City",
     "impuesto": { "nombre": "IVA", "pct": "0.16" },

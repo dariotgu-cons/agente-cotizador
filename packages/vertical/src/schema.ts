@@ -26,7 +26,12 @@ export const verticalSchema = z.strictObject({
     logo: z.string().min(1),
     color_primario: z.string().regex(/^#[0-9A-Fa-f]{6}$/),
   }),
-  agente: z.strictObject({ nombre: z.string().min(1), voz: z.string().min(1) }),
+  agente: z.strictObject({
+    nombre: z.string().min(1),
+    voz: z.string().min(1),
+    /** RN-08.23; ausente equivale a `directa`. */
+    estilo_venta: z.enum(["directa", "consultiva"]).optional(),
+  }),
   region: z.strictObject({
     pais: z.string().length(2),
     moneda: z.string().min(1),
