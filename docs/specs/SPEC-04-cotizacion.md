@@ -39,7 +39,7 @@ Definir las tools con las que Paula arma la cotización, sus validaciones, y lo 
 - **RN-04.12** Cuando `buscar_productos` devuelve resultados, el área de imagen (RN-04.20) muestra hasta 3 tarjetas con imagen, nombre y precio unitario "+ IVA", para que el cliente vea lo que Paula menciona. Nunca muestran existencias (RN-06.12).
 - **RN-04.13** Al agregar o cambiar una línea, esa línea se resalta 2 s.
 - **RN-04.14** El panel es de solo lectura; todos los cambios se hacen hablando con Paula (DEC-28).
-- **RN-04.15** Los eventos al navegador salen del servidor, nunca del modelo: `productos_sugeridos`, `cotizacion_actualizada`, `pedir_correo`, `cotizacion_finalizada`.
+- **RN-04.15** Los eventos al navegador salen del servidor, nunca del modelo: `productos_sugeridos`, `cotizacion_actualizada`, `pedir_correo`, `correo_guardado` (DEC-64), `cotizacion_finalizada`.
 
 **Área de imagen de materiales (DEC-42)**
 - **RN-04.20** La página reserva siempre un área de imagen de materiales, entre la cabecera y la cotización. Está a la vista antes de cotizar, con sugerencias y con líneas; no se desplaza con ellas y su alto depende solo de la pantalla, no del contenido, para que nada salte. Con el teclado abierto se compacta, sin desaparecer.
