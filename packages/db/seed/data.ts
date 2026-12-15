@@ -24,7 +24,32 @@ const filaSchema = z.object({
   existencia_minima: decimal,
   imagen_url: z.string().min(1),
 });
-export type ProductoSeed = z.infer<typeof filaSchema>;
+export type ProductoSeed = z.infer<typeof filaSchema> & {
+  /** Solo si el paquete declara atributos (RN-08.14). */
+  atributos?: Record<string, string | number | boolean>;
+  /** Solo con el módulo `codigos_alternos` (RN-08.17). */
+  codigos?: string[];
+  /** Solo con el módulo `plazo_entrega` (RN-08.22). */
+  plazo_entrega_dias?: number | null;
+};
+
+/** Columnas que declara el paquete; si no declara ninguna, la fila no las trae. */
+function extrasDeFila(p: PaqueteCargado, v: Record<string, string>): Partial<ProductoSeed> {
+  const defs = p.config?.catalogo?.atributos ?? [];
+  const modulos = p.config?.modulos;
+  const atributos = Object.fromEntries(
+    defs.flatMap(({ clave, tipo }) => {
+      const x = v[clave]?.trim();
+      if (!x) return [];
+      return [[clave, tipo === "numero" ? Number(x) : tipo === "booleano" ? x === "true" : x]];
+    }),
+  );
+  return {
+    ...(defs.length ? { atributos } : {}),
+    ...(modulos?.codigos_alternos ? { codigos: (v.codigos ?? "").split("|").map((c) => c.trim()).filter(Boolean) } : {}),
+    ...(modulos?.plazo_entrega ? { plazo_entrega_dias: v.plazo_entrega_dias ? Number(v.plazo_entrega_dias) : null } : {}),
+  };
+}
 
 /** RN-10.11: redondear(precio × tasa) a 2 decimales, mitad hacia arriba, en enteros (sin flotantes). */
 export function convertirPrecio(precio: string, tasa: string): string {
@@ -43,7 +68,7 @@ export function convertirPrecio(precio: string, tasa: string): string {
 export function productosDePaquete(p: PaqueteCargado): ProductoSeed[] {
   const tasa = p.config.tasa_conversion;
   return p.catalogo.map((f) => {
-    const fila = filaSchema.parse(f.valores);
+    const fila: ProductoSeed = { ...filaSchema.parse(f.valores), ...extrasDeFila(p, f.valores) };
     return tasa ? { ...fila, precio_base: convertirPrecio(fila.precio_base, tasa) } : fila;
   });
 }

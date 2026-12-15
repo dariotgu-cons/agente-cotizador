@@ -20,6 +20,9 @@ Meta: un cliente real carga su catálogo, mantiene existencias desde su sistema 
 - Contenido: levantar una instancia nueva paso a paso (paquete, Supabase, Railway, variables, migrar, sembrar, ensayar), respaldos de Supabase, costo por minuto de voz, aviso de privacidad y consentimiento de grabación.
 - Hecho cuando: Dario levanta una instancia siguiendo solo la guía.
 
+## Pendientes heredados de T-7.3
+- `plazo_entrega_dias` (RN-08.22): el seed ya guarda el valor declarado por el paquete; falta incluirlo en la importación CSV (T-8.1) y editarlo en el panel.
+
 ## Riesgos anotados (no se construyen sin decisión)
 - DEC-12 (una sola contraseña en el panel): un piloto puede pedir varios usuarios.
 - P-08.1 listas de precio por cliente; P-09.1 Excel nativo.
