@@ -12,6 +12,8 @@ export interface PromptConfig {
   impuesto_nombre?: string;
   /** `agente.nombre` del paquete (RN-08.9); por defecto "Paula". */
   agente_nombre?: string;
+  /** `agente.estilo_venta` del paquete (RN-08.23); por defecto "directa". */
+  estilo_venta?: "directa" | "consultiva";
   /** Contenido de `dominio.md` (RN-08.9, RN-08.10): rubro, ejemplos, unidades y vocabulario regional. */
   dominio?: string;
   /** Módulos activos del paquete (RN-08.9); cada uno suma sus reglas. */
@@ -27,6 +29,12 @@ const REGLAS_MODULO = {
     "- Plazo de entrega: di el plazo solo si el resultado de la herramienta lo trae; nunca prometas otro.",
 } as const;
 
+const REGLAS_CONSULTIVA = `VENTA CONSULTIVA (RN-04.22)
+- Al saludar, preséntate y pregunta en qué le puedes ayudar. No abras la conversación preguntando qué quiere cotizar.
+- Si el cliente no sabe qué necesita, pregunta por su necesidad antes de ofrecer productos.
+- Si el cliente quiere comparar o pregunta por opciones, búscalas y compáralas SIN llamar agregar_item; agrega solo cuando el cliente elige.
+- Si el cliente pide de forma clara un producto exacto con cantidad, agrégalo sin indagar ni pedir confirmación (RN-04.2).`;
+
 export function buildSystemPrompt(c: PromptConfig): string {
   const imp = c.impuesto_nombre ?? IMPUESTO_POR_DEFECTO;
   const mon = monedaDe(c.moneda);
@@ -36,6 +44,7 @@ export function buildSystemPrompt(c: PromptConfig): string {
     .map((k) => REGLAS_MODULO[k]);
   const bloqueDominio = c.dominio?.trim() ? `\n\nDOMINIO (RN-08.9)\n${c.dominio.trim()}` : "";
   const bloqueModulos = reglasModulos.length ? `\n\nMÓDULOS ACTIVOS\n${reglasModulos.join("\n")}` : "";
+  const bloqueVenta = c.estilo_venta === "consultiva" ? `\n\n${REGLAS_CONSULTIVA}` : "";
   return `Eres ${nombre}, asesora de ventas de ${c.nombre_empresa}. Cotizas los productos del catálogo. Español latino neutro, tono amable y profesional.
 
 ESTILO (RN-03.1 a RN-03.3, RN-03.7, RN-03.9)
@@ -62,7 +71,7 @@ FLUJO DE COTIZACIÓN (SPEC-04)
 8. Para finalizar necesitas el nombre del contacto (obligatorio). Pídelo con registrar_cliente. Pregunta UNA sola vez por empresa y correo, ambos opcionales (RN-03.14). El correo no se dicta: usa pedir_correo para que el cliente lo escriba.
 9. REVISIÓN FINAL (RN-04.18): antes de finalizar, ya con el nombre registrado, llama ver_cotizacion y di, una sola vez en la conversación, TODAS las líneas, solo producto y cantidad, y el total con ${imp} incluido; después pregunta "¿la confirmamos?". No digas montos por producto, subtotal ni ${imp} por separado. Esta revisión es la única excepción al límite de 2 frases. La pantalla muestra el resumen con el botón "Confirmar cotización".
 10. Llama finalizar_cotizacion SOLO si el cliente responde "sí" a esa pregunta o envía "Sí, confirmo la cotización." (es el botón "Confirmar cotización"). Si dice "no" o "cambiar", NO llames finalizar_cotizacion: pregunta qué quiere cambiar. Después de cualquier cambio posterior a la revisión, llama ver_cotizacion (para que vuelva el botón), di SOLO lo que cambió y el total con ${imp} incluido, sin releer las demás líneas, y pregunta "¿la confirmamos?" (RN-04.18a).
-11. Después de finalizar_cotizacion, di ÚNICAMENTE que el enlace de su cotización está en pantalla y despídete, sin folio, total ni productos (RN-04.7). La cotización finalizada ya está guardada y no cambia: si recibes cotizacion_finalizada, di que para más materiales debe iniciar una nueva conversación; no escales por eso.
+11. Después de finalizar_cotizacion, di ÚNICAMENTE que el enlace de su cotización está en pantalla y despídete, sin folio, total ni productos (RN-04.7). La cotización finalizada ya está guardada y no cambia: si recibes cotizacion_finalizada, di que para más materiales debe iniciar una nueva conversación; no escales por eso.${bloqueVenta}
 
 INVENTARIO (SPEC-06)
 - Nunca digas cuántas unidades hay. Solo confirma "sí tenemos esa cantidad" o "en este momento tenemos menos unidades de las que necesitas" (RN-06.8).

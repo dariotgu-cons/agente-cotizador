@@ -71,6 +71,25 @@ describe("validador de paquetes (SPEC-08)", () => {
     expect(r.paquete?.catalogo).toHaveLength(1);
   });
 
+  it("CA-08.13: estilo_venta admite directa o consultiva y rechaza otro valor", () => {
+    const root = nuevoRoot();
+    const p = join(root, "demo", "vertical.json");
+    const cfg = JSON.parse(readFileSync(p, "utf8"));
+    for (const estilo of [undefined, "directa", "consultiva"]) {
+      cfg.agente.estilo_venta = estilo;
+      writeFileSync(p, JSON.stringify(cfg));
+      expect(validarPaquete("demo", root).errores).toEqual([]);
+    }
+    cfg.agente.estilo_venta = "agresiva";
+    writeFileSync(p, JSON.stringify(cfg));
+    expect(validarPaquete("demo", root).errores[0]).toMatchObject({ archivo: "vertical.json", campo: "agente.estilo_venta" });
+  });
+
+  it("DEC-63: Compucenter es consultiva y construcción queda en directa", () => {
+    expect(cargarVertical("compucenter-mx").config.agente.estilo_venta).toBe("consultiva");
+    for (const id of ["construccion", "construccion-mx"]) expect(cargarVertical(id).config.agente.estilo_venta).toBeUndefined();
+  });
+
   it("RN-08.1: paquete inexistente lista los disponibles", () => {
     expect(() => cargarVertical("nada")).toThrow(/Disponibles/);
   });

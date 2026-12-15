@@ -3,7 +3,7 @@
   "extiende": null,
   "tasa_conversion": null,
   "marca": { "nombre_empresa": "Compucenter de México", "logo": "imagenes/logo.svg", "color_primario": "#0B5C8C" },
-  "agente": { "nombre": "Paula", "voz": "Kore" },
+  "agente": { "nombre": "Paula", "voz": "Kore", "estilo_venta": "consultiva" },
   "region": {
     "pais": "MX", "moneda": "MXN", "zona_horaria": "America/Mexico_City",
     "impuesto": { "nombre": "IVA", "pct": "0.16" },

@@ -7,7 +7,7 @@ Copia esta carpeta a `verticales/<id>/`, ajusta los archivos y corre `pnpm verti
 - `extiende`: id de un paquete base, o `null`. Una variante hereda todo y solo reemplaza los archivos que trae; `vertical.json` se fusiona por claves. No puede extender otra variante (RN-08.5).
 - `tasa_conversion`: decimal como texto. Obligatoria si la variante cambia de moneda (SPEC-10 RN-10.11).
 - `marca`: `nombre_empresa`, `logo` (ruta dentro del paquete, ej. `imagenes/logo.svg`), `color_primario` (#RRGGBB).
-- `agente`: `nombre` y `voz` (voz de Gemini Live).
+- `agente`: `nombre` y `voz` (voz de Gemini Live). `estilo_venta` (opcional): `directa` (por defecto) agrega en cuanto hay producto y cantidad; `consultiva` además indaga la necesidad antes de ofrecer y compara opciones sin agregarlas (RN-08.23).
 - `region`: `pais` (ISO 2), `moneda` (una de USD, MXN, GTQ, HNL, NIO, CRC, DOP, PEN, COP), `zona_horaria` (IANA), `impuesto` (`nombre` y `pct` como fracción: "0.16"), contacto. Los correos de ejemplo son siempre `@yopmail.com` (DEC-30).
 - `catalogo.formato_sku`: expresión regular del SKU. `unidades`: unidades permitidas. `atributos`: ficha técnica; cada uno agrega una columna a `catalogo.csv` (`clave`, `etiqueta`, `tipo` texto|numero|booleano, `buscable`, `para_modelo`).
 - `modulos`: `codigos_alternos` agrega la columna `codigos`; `plazo_entrega` agrega `plazo_entrega_dias`; `compatibilidad_vehicular` permite `compatibilidades.csv`.
