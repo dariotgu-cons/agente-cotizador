@@ -35,7 +35,7 @@ describe("RN-03.24 la conversación no se muestra en pantalla", () => {
     expect(html).not.toMatch(/id="mensajes"|aria-label="Conversación"/);
   });
 
-  it.each(["estado", "mensaje", "tarjetas", "confirmacion", "form-correo", "btn-escribir", "form-texto"])("conserva #%s", (id) => {
+  it.each(["estado", "mensaje", "tarjetas", "confirmacion", "form-correo", "correo-guardado", "btn-corregir", "btn-escribir", "form-texto"])("conserva #%s", (id) => {
     expect(tag(id)).toBeDefined();
   });
 });

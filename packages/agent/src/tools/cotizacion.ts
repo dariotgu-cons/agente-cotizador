@@ -113,7 +113,11 @@ export async function leerCorreoValido(
   return null;
 }
 
-export const pedirCorreoInput = z.object({ motivo: z.enum(["cotizacion", "escalamiento"]) });
+// `correo` (el dictado) no exige formato aquí: uno inválido abre el campo en vez de dar error (RN-03.15).
+export const pedirCorreoInput = z.object({
+  motivo: z.enum(["cotizacion", "escalamiento"]),
+  correo: z.string().max(254).optional(),
+});
 export const escalarInput = z.object({ motivo: z.string().trim().min(1).max(500) });
 const vacio = z.object({});
 
@@ -311,8 +315,10 @@ export async function registrarCliente(deps: CotizacionDeps, raw: unknown) {
 }
 
 export async function pedirCorreo(deps: CotizacionDeps, raw: unknown) {
-  const { motivo } = pedirCorreoInput.parse(raw);
-  const correo = deps.solicitarCorreo ? await deps.solicitarCorreo(motivo) : null;
+  const { motivo, correo: dictado } = pedirCorreoInput.parse(raw);
+  const oido = correoSchema.safeParse(dictado);
+  // Dictado válido: se guarda sin abrir el campo (RN-03.15, DEC-64).
+  const correo = oido.success ? oido.data : deps.solicitarCorreo ? await deps.solicitarCorreo(motivo) : null;
   if (!correo) return { omitido: true as const };
   const valido = correoSchema.safeParse(correo);
   if (!valido.success) return { omitido: true as const, correo_invalido: true as const };

@@ -46,6 +46,11 @@
           <button id="btn-confirmar" class="btn btn--primario" type="button">Confirmar cotización</button>
         </section>
 
+        <div id="correo-guardado" class="correo" role="status" hidden>
+          <p class="correo__dato">Tu correo: <strong id="correo-valor"></strong></p>
+          <button id="btn-corregir" class="btn btn--secundario" type="button">Corregir</button>
+        </div>
+
         <form id="form-correo" class="correo" novalidate hidden>
           <label for="correo">Escribe tu correo</label>
           <input id="correo" class="campo" type="email" inputmode="email" autocomplete="email" placeholder="nombre@dominio.com" />

@@ -1,7 +1,7 @@
 // Cableado de producción del puente: Gemini Live + tools reales + persistencia en `mensajes` (RN-03.19).
 import { mensajes, createDb } from "@paula/db";
 import {
-  buildSystemPrompt, fechaEnZona, cargarConfig, cargarReglas, createCatalogoRepo, createCotizacionRepo, crearConversacion,
+  buildSystemPrompt, fechaEnZona, cargarConfig, cargarReglas, correoSchema, createCatalogoRepo, createCotizacionRepo, crearConversacion,
   ejecutarTool, functionDeclarations, imagenProducto, leerCorreoValido, ttlCache, verCotizacion, type ToolDeps,
 } from "@paula/agent";
 import { cargarVertical, type PaqueteCargado } from "@paula/vertical";
@@ -146,7 +146,7 @@ function buildBridgeFactory(
         atributos: vertical.config.catalogo.atributos,
         codigosAlternos: vertical.config.modulos.codigos_alternos,
         plazoEntrega: vertical.config.modulos.plazo_entrega,
-        // El correo lo escribe el cliente en pantalla; el servidor valida (DEC-11).
+        // Campo en pantalla: se abre si el correo no se dictó bien; el servidor valida (RN-03.15).
         solicitarCorreo: (motivo) => leerCorreoValido(() => solicitarCorreo(motivo).then((c) => c ?? ""), () => undefined),
       };
       return {
@@ -155,6 +155,12 @@ function buildBridgeFactory(
         ver: async () => {
           const [c, imgs] = await Promise.all([verCotizacion(deps), imagenesCache()]);
           return { ...c, lineas: c.lineas.map((l) => ({ ...l, imagen_url: imgs.get(l.sku) ?? null })) };
+        },
+        guardarCorreo: async (correo) => {
+          const valido = correoSchema.safeParse(correo);
+          if (!valido.success) return null;
+          await deps.cotizaciones.guardarCorreo(conversacionId, valido.data);
+          return valido.data;
         },
         guardar: async (m) => {
           await db.insert(mensajes).values({
